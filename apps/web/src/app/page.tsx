@@ -4,6 +4,7 @@ import {
   type ServiceHealthStatus,
   type SystemHealthStatus,
 } from "@repo/contracts";
+import Link from "next/link";
 import { RefreshStatusButton } from "@/components/refresh-status-button";
 import { fetchSystemHealth } from "@/lib/api";
 
@@ -157,6 +158,24 @@ export default async function SystemStatusPage() {
             {banner.label}
           </div>
           <RefreshStatusButton />
+          <Link
+            href="/login"
+            className="rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-sky-500/50 hover:text-white"
+          >
+            Sign In
+          </Link>
+          <Link
+            href="/register"
+            className="rounded-lg border border-sky-500/40 bg-sky-500/15 px-3.5 py-1.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/25"
+          >
+            Register
+          </Link>
+          <Link
+            href="/dashboard"
+            className="rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-sky-400"
+          >
+            Dashboard
+          </Link>
         </div>
       </header>
 

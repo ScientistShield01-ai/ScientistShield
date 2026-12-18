@@ -15,9 +15,10 @@
     "db:validate": "sh -c 'if [ -f ../../.env ]; then set -a; . ../../.env; set +a; fi; exec prisma validate'",
     "db:migrate": "sh -c 'if [ -f ../../.env ]; then set -a; . ../../.env; set +a; fi; exec prisma migrate dev'",
     "db:push": "sh -c 'if [ -f ../../.env ]; then set -a; . ../../.env; set +a; fi; exec prisma db push'",
+    "db:seed": "sh -c 'if [ -f ../../.env ]; then set -a; . ../../.env; set +a; fi; exec node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON prisma/seed.ts'",
     "db:studio": "sh -c 'if [ -f ../../.env ]; then set -a; . ../../.env; set +a; fi; exec prisma studio'",
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.seed.json"
   },
   "dependencies": {
     "@prisma/client": "^6.5.0"

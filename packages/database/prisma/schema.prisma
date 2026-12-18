@@ -21,8 +21,60 @@ datasource db {
 }
 
 // ----------------------------------------------------------------------------
-// Schema: core (Identity, tenancy, auth, platform billing & settings)
+// Schema: core (Identity, tenancy, auth, RBAC, platform billing & entitlements)
 // ----------------------------------------------------------------------------
+
+enum UserStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+
+  @@schema("core")
+}
+
+enum RoleKey {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+
+  @@schema("core")
+}
+
+enum SubscriptionPlan {
+  FREE
+  PRO
+  ENTERPRISE
+
+  @@schema("core")
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+
+  @@schema("core")
+}
+
+enum SaasModuleKey {
+  fitness
+  programming
+  ai
+  robotics
+
+  @@schema("core")
+}
+
+enum EntitlementSource {
+  SUBSCRIPTION
+  ADMIN_GRANT
+  TRIAL
+  ADDON
+
+  @@schema("core")
+}
 
 model Tenant {
   id        String   @id @default(uuid()) @db.Uuid
@@ -31,21 +83,121 @@ model Tenant {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users User[]
+  users              User[]
+  roleAssignments    UserRoleAssignment[]
+  refreshTokens      RefreshToken[]
+  subscriptions      Subscription[]
+  moduleEntitlements ModuleEntitlement[]
 
   @@schema("core")
 }
 
 model User {
-  id        String   @id @default(uuid()) @db.Uuid
-  tenantId  String   @db.Uuid
-  email     String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String     @id @default(uuid()) @db.Uuid
+  tenantId     String     @db.Uuid
+  email        String     @unique
+  passwordHash String
+  displayName  String
+  status       UserStatus @default(ACTIVE)
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant             Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  roleAssignments    UserRoleAssignment[]
+  refreshTokens      RefreshToken[]
+  moduleEntitlements ModuleEntitlement[]
 
+  @@index([tenantId, status])
+  @@schema("core")
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         RoleKey  @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  assignments UserRoleAssignment[]
+
+  @@schema("core")
+}
+
+model UserRoleAssignment {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @db.Uuid
+  userId     String   @db.Uuid
+  roleId     String   @db.Uuid
+  assignedAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, roleId])
+  @@index([tenantId, userId])
+  @@schema("core")
+}
+
+model RefreshToken {
+  id                String    @id @default(uuid()) @db.Uuid
+  tenantId          String    @db.Uuid
+  userId            String    @db.Uuid
+  tokenHash         String    @unique
+  familyId          String    @db.Uuid
+  replacedByTokenId String?   @db.Uuid
+  userAgent         String?
+  ipAddress         String?
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  createdAt         DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
   @@index([tenantId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@schema("core")
+}
+
+model Subscription {
+  id                 String             @id @default(uuid()) @db.Uuid
+  tenantId           String             @db.Uuid
+  plan               SubscriptionPlan   @default(FREE)
+  status             SubscriptionStatus @default(ACTIVE)
+  currentPeriodStart DateTime           @default(now())
+  currentPeriodEnd   DateTime?
+  cancelAtPeriodEnd  Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
+  @@schema("core")
+}
+
+model ModuleEntitlement {
+  id        String            @id @default(uuid()) @db.Uuid
+  tenantId  String            @db.Uuid
+  userId    String?           @db.Uuid
+  scopeKey  String            @default("TENANT")
+  moduleKey SaasModuleKey
+  isEnabled Boolean           @default(true)
+  source    EntitlementSource @default(SUBSCRIPTION)
+  expiresAt DateTime?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, moduleKey, scopeKey])
+  @@index([tenantId, userId])
   @@schema("core")
 }
 

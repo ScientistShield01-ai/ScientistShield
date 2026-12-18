@@ -8,6 +8,11 @@ export const EnvSchema = z.object({
   REDIS_URL: z.string().min(1).optional(),
   AI_SERVICE_INTERNAL_URL: z.string().url().default("http://127.0.0.1:8000"),
   AI_SERVICE_INTERNAL_TOKEN: z.string().optional(),
+  JWT_ACCESS_SECRET: z.string().min(32, "JWT_ACCESS_SECRET must be at least 32 characters"),
+  JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+  JWT_REFRESH_TTL_DAYS: z.coerce.number().int().positive().default(7),
+  JWT_ISSUER: z.string().min(1).default("scientist-shield-api"),
+  JWT_AUDIENCE: z.string().min(1).default("scientist-shield-web"),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;
