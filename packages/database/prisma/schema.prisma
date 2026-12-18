@@ -1,0 +1,124 @@
+// ============================================================================
+// Modular Monolith SaaS — PostgreSQL 17 + pgvector (multiSchema)
+// ============================================================================
+// STRICT ARCHITECTURE RULE (see root AGENTS.md):
+//   - Every model MUST belong to one of: core, fitness, programming, ai, robotics.
+//   - NEVER declare Prisma @relation / SQL FOREIGN KEY constraints across schemas.
+//   - Reference entities in other schemas via opaque scalar UUIDs (e.g., userId)
+//     and enforce cross-domain integrity at the NestJS module contract / event layer.
+// ============================================================================
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  schemas    = ["core", "fitness", "programming", "ai", "robotics"]
+  extensions = [vector(schema: "ai")]
+}
+
+// ----------------------------------------------------------------------------
+// Schema: core (Identity, tenancy, auth, platform billing & settings)
+// ----------------------------------------------------------------------------
+
+model Tenant {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users User[]
+
+  @@schema("core")
+}
+
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  email     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
+  @@schema("core")
+}
+
+// ----------------------------------------------------------------------------
+// Schema: fitness (Workouts, biometric logs, training plans)
+// ----------------------------------------------------------------------------
+
+model WorkoutSession {
+  id          String   @id @default(uuid()) @db.Uuid
+  // Opaque cross-schema references to core.Tenant and core.User (NO @relation)
+  tenantId    String   @db.Uuid
+  userId      String   @db.Uuid
+  title       String
+  durationSec Int
+  performedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId, userId])
+  @@schema("fitness")
+}
+
+// ----------------------------------------------------------------------------
+// Schema: programming (Courses, exercises, submissions, sandboxes)
+// ----------------------------------------------------------------------------
+
+model CodeSubmission {
+  id        String   @id @default(uuid()) @db.Uuid
+  // Opaque cross-schema references to core.Tenant and core.User (NO @relation)
+  tenantId  String   @db.Uuid
+  userId    String   @db.Uuid
+  language  String
+  status    String
+  sourceKey String // MinIO object key
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, userId])
+  @@schema("programming")
+}
+
+// ----------------------------------------------------------------------------
+// Schema: ai (Embeddings via pgvector, prompts, internal AI audit logs)
+// ----------------------------------------------------------------------------
+
+model KnowledgeEmbedding {
+  id        String                      @id @default(uuid()) @db.Uuid
+  // Opaque cross-schema references to core.Tenant and core.User (NO @relation)
+  tenantId  String                      @db.Uuid
+  userId    String?                     @db.Uuid
+  sourceRef String
+  content   String
+  embedding Unsupported("vector(1536)")
+  createdAt DateTime                    @default(now())
+
+  @@index([tenantId])
+  @@schema("ai")
+}
+
+// ----------------------------------------------------------------------------
+// Schema: robotics (Hardware profiles, telemetry, simulation runs)
+// ----------------------------------------------------------------------------
+
+model RobotProfile {
+  id           String   @id @default(uuid()) @db.Uuid
+  // Opaque cross-schema references to core.Tenant and core.User (NO @relation)
+  tenantId     String   @db.Uuid
+  ownerUserId  String   @db.Uuid
+  name         String
+  firmwareVer  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([tenantId, ownerUserId])
+  @@schema("robotics")
+}

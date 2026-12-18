@@ -1,0 +1,14 @@
+{
+  "name": "@repo/api",
+  "version": "0.0.1",
+  "private": true,
+  "dependencies": {
+    "@repo/database": "workspace:*"
+  },
+  "scripts": {
+    "dev": "echo \"apps/api: NestJS app not yet bootstrapped\"",
+    "build": "echo \"apps/api: build placeholder\"",
+    "lint": "echo \"apps/api: lint placeholder\"",
+    "typecheck": "echo \"apps/api: typecheck placeholder\""
+  }
+}

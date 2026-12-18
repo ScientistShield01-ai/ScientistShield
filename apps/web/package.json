@@ -1,0 +1,11 @@
+{
+  "name": "@repo/web",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "dev": "echo \"apps/web: Next.js app not yet bootstrapped\"",
+    "build": "echo \"apps/web: build placeholder\"",
+    "lint": "echo \"apps/web: lint placeholder\"",
+    "typecheck": "echo \"apps/web: typecheck placeholder\""
+  }
+}
