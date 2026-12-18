@@ -1,6 +1,16 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "globalDependencies": ["**/.env.*local"],
+  "globalDependencies": ["**/.env.*local", ".env"],
+  "globalEnv": [
+    "NODE_ENV",
+    "PORT",
+    "CORS_ORIGIN",
+    "DATABASE_URL",
+    "REDIS_URL",
+    "AI_SERVICE_INTERNAL_URL",
+    "AI_SERVICE_INTERNAL_TOKEN",
+    "NEXT_PUBLIC_API_URL"
+  ],
   "tasks": {
     "db:generate": {
       "cache": false
@@ -11,6 +21,9 @@
     "@repo/database#build": {
       "dependsOn": ["db:generate"],
       "outputs": ["dist/**"]
+    },
+    "@repo/database#typecheck": {
+      "dependsOn": ["db:generate"]
     },
     "build": {
       "dependsOn": ["^db:generate", "^build"],
@@ -26,6 +39,7 @@
       "dependsOn": ["^build"]
     },
     "dev": {
+      "dependsOn": ["^build"],
       "cache": false,
       "persistent": true
     }

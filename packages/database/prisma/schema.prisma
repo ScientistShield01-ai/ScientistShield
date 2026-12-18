@@ -98,7 +98,7 @@ model KnowledgeEmbedding {
   userId    String?                     @db.Uuid
   sourceRef String
   content   String
-  embedding Unsupported("vector(1536)")
+  embedding Unsupported("ai.vector(1536)")
   createdAt DateTime                    @default(now())
 
   @@index([tenantId])

@@ -7,6 +7,7 @@ dist/
 .next/
 out/
 .turbo/
+*.tsbuildinfo
 
 # Python
 __pycache__/

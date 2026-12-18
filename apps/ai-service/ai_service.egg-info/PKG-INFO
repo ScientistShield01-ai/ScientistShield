@@ -1,0 +1,8 @@
+Metadata-Version: 2.4
+Name: ai-service
+Version: 0.1.0
+Summary: Internal-only Python FastAPI AI/ML service for the Modular Monolith SaaS platform
+Requires-Python: >=3.11
+Requires-Dist: fastapi>=0.115.0
+Requires-Dist: uvicorn[standard]>=0.32.0
+Requires-Dist: pydantic>=2.10.0
