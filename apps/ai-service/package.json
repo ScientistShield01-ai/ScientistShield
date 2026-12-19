@@ -1,0 +1,12 @@
+{
+  "name": "@repo/ai-service",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "sh -c 'if [ -f ../../.env ]; then set -a; . ../../.env; set +a; fi; if [ -f ../../.env.local ]; then set -a; . ../../.env.local; set +a; fi; exec ./.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload'",
+    "start": "sh -c 'if [ -f ../../.env ]; then set -a; . ../../.env; set +a; fi; exec ./.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000'",
+    "build": "./.venv/bin/python -m compileall -q app",
+    "lint": "./.venv/bin/python -m compileall -q app",
+    "typecheck": "./.venv/bin/python -m compileall -q app"
+  }
+}

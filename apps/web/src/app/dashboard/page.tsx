@@ -24,6 +24,8 @@ const DOMAIN_MODULE_CATALOG: Record<
     description: string;
     schemaBadge: string;
     capabilities: string[];
+    workspaceHref?: string;
+    workspaceCta?: string;
   }
 > = {
   fitness: {
@@ -48,7 +50,9 @@ const DOMAIN_MODULE_CATALOG: Record<
     description:
       "Query pgvector embeddings and orchestrate private FastAPI inference workflows strictly proxied through the NestJS AI gateway.",
     schemaBadge: "Schema: ai • Internal Proxy",
-    capabilities: ["1536-dim pgvector semantic search", "Metered internal AI proxy", "Streaming SSE"],
+    capabilities: ["1536-dim pgvector semantic search", "MinIO document ingestion", "Grounded RAG chat"],
+    workspaceHref: "/dashboard/ai",
+    workspaceCta: "Open AI Workspace",
   },
   robotics: {
     title: "Robotics & Control",
@@ -414,9 +418,19 @@ export default function DashboardPage() {
                     </div>
 
                     {isUnlocked ? (
-                      <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-200">
-                        Domain Active
-                      </span>
+                      catalog.workspaceHref ? (
+                        <Link
+                          href={catalog.workspaceHref}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-sky-400"
+                        >
+                          {catalog.workspaceCta ?? "Open Workspace"}
+                          <span aria-hidden="true">&rarr;</span>
+                        </Link>
+                      ) : (
+                        <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-200">
+                          Domain Active
+                        </span>
+                      )
                     ) : (
                       <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-400">
                         Upgrade or Admin Grant Required

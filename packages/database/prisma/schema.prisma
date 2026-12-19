@@ -240,19 +240,99 @@ model CodeSubmission {
 }
 
 // ----------------------------------------------------------------------------
-// Schema: ai (Embeddings via pgvector, prompts, internal AI audit logs)
+// Schema: ai (Embeddings via pgvector, RAG knowledge documents, AI chat)
 // ----------------------------------------------------------------------------
 
-model KnowledgeEmbedding {
-  id        String                      @id @default(uuid()) @db.Uuid
-  // Opaque cross-schema references to core.Tenant and core.User (NO @relation)
-  tenantId  String                      @db.Uuid
-  userId    String?                     @db.Uuid
-  sourceRef String
-  content   String
-  embedding Unsupported("ai.vector(1536)")
-  createdAt DateTime                    @default(now())
+enum KnowledgeDocumentStatus {
+  PROCESSING
+  READY
+  FAILED
 
+  @@schema("ai")
+}
+
+enum AiMessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+
+  @@schema("ai")
+}
+
+model KnowledgeDocument {
+  id               String                  @id @default(uuid()) @db.Uuid
+  // Opaque cross-schema references to core.Tenant and core.User (NO @relation)
+  tenantId         String                  @db.Uuid
+  uploadedByUserId String                  @db.Uuid
+  title            String
+  minioObjectKey   String
+  mimeType         String                  @default("text/plain")
+  status           KnowledgeDocumentStatus @default(PROCESSING)
+  chunkCount       Int                     @default(0)
+  byteSize         Int                     @default(0)
+  errorMessage     String?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  // Intra-schema relation strictly within `ai` schema
+  embeddings KnowledgeEmbedding[]
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, status])
+  @@schema("ai")
+}
+
+model KnowledgeEmbedding {
+  id         String                      @id @default(uuid()) @db.Uuid
+  // Opaque cross-schema reference to core.Tenant (NO @relation)
+  tenantId   String                      @db.Uuid
+  documentId String                      @db.Uuid
+  chunkIndex Int
+  content    String
+  metadata   Json?
+  embedding  Unsupported("ai.vector(1536)")
+  createdAt  DateTime                    @default(now())
+
+  // Intra-schema relation strictly within `ai` schema
+  document KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, chunkIndex])
+  @@index([tenantId])
+  @@index([documentId])
+  @@schema("ai")
+}
+
+model AiConversation {
+  id        String   @id @default(uuid()) @db.Uuid
+  // Opaque cross-schema references to core.Tenant and core.User (NO @relation)
+  tenantId  String   @db.Uuid
+  userId    String   @db.Uuid
+  title     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Intra-schema relation strictly within `ai` schema
+  messages AiMessage[]
+
+  @@index([tenantId, userId, updatedAt])
+  @@schema("ai")
+}
+
+model AiMessage {
+  id             String        @id @default(uuid()) @db.Uuid
+  // Opaque cross-schema reference to core.Tenant (NO @relation)
+  tenantId       String        @db.Uuid
+  conversationId String        @db.Uuid
+  role           AiMessageRole
+  content        String
+  citations      Json?
+  model          String?
+  createdAt      DateTime      @default(now())
+
+  // Intra-schema relation strictly within `ai` schema
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
   @@index([tenantId])
   @@schema("ai")
 }

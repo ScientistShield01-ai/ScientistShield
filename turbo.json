@@ -7,8 +7,17 @@
     "CORS_ORIGIN",
     "DATABASE_URL",
     "REDIS_URL",
+    "MINIO_ENDPOINT",
+    "MINIO_PORT",
+    "MINIO_USE_SSL",
+    "MINIO_ACCESS_KEY",
+    "MINIO_SECRET_KEY",
+    "MINIO_BUCKET",
     "AI_SERVICE_INTERNAL_URL",
     "AI_SERVICE_INTERNAL_TOKEN",
+    "AI_PROVIDER",
+    "OPENAI_API_KEY",
+    "GEMINI_API_KEY",
     "JWT_ACCESS_SECRET",
     "JWT_ACCESS_TTL_SECONDS",
     "JWT_REFRESH_TTL_DAYS",
@@ -27,6 +36,9 @@
     },
     "@repo/database#typecheck": {
       "dependsOn": ["db:generate"]
+    },
+    "@repo/ai-service#build": {
+      "outputs": ["app/__pycache__/**"]
     },
     "build": {
       "dependsOn": ["^db:generate", "^build"],

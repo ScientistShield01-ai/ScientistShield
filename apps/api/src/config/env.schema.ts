@@ -1,11 +1,22 @@
 import { z } from "zod";
 
+const BooleanStringSchema = z
+  .union([z.boolean(), z.enum(["true", "false", "1", "0"])])
+  .default("false")
+  .transform((val) => val === true || val === "true" || val === "1");
+
 export const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3001),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
   DATABASE_URL: z.string().min(1).optional(),
   REDIS_URL: z.string().min(1).optional(),
+  MINIO_ENDPOINT: z.string().min(1).default("localhost"),
+  MINIO_PORT: z.coerce.number().int().positive().default(9000),
+  MINIO_USE_SSL: BooleanStringSchema,
+  MINIO_ACCESS_KEY: z.string().min(1).default("minioadmin"),
+  MINIO_SECRET_KEY: z.string().min(1).default("minioadmin"),
+  MINIO_BUCKET: z.string().min(1).default("platform-assets"),
   AI_SERVICE_INTERNAL_URL: z.string().url().default("http://127.0.0.1:8000"),
   AI_SERVICE_INTERNAL_TOKEN: z.string().optional(),
   JWT_ACCESS_SECRET: z.string().min(32, "JWT_ACCESS_SECRET must be at least 32 characters"),

@@ -5,7 +5,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import type { ComponentHealth } from "@repo/contracts";
+import type { AiMessageRole, ComponentHealth } from "@repo/contracts";
 import type { AppEnv } from "../../../config/env.schema";
 
 export interface InternalAiRequestOptions {
@@ -13,6 +13,48 @@ export interface InternalAiRequestOptions {
   body?: unknown;
   headers?: Record<string, string>;
   timeoutMs?: number;
+}
+
+export interface InternalHealthPayload {
+  status: "ok";
+  service: string;
+  version: string;
+  provider: string;
+  embeddingDimensions: number;
+}
+
+export interface InternalEmbeddingsResponse {
+  embeddings: number[][];
+  dimensions: number;
+  model: string;
+  provider: string;
+}
+
+export interface InternalRagContextChunk {
+  documentId: string;
+  documentTitle: string;
+  chunkIndex: number;
+  content: string;
+  similarity: number;
+}
+
+export interface InternalChatTurn {
+  role: AiMessageRole;
+  content: string;
+}
+
+export interface InternalChatRequestPayload {
+  query: string;
+  contexts: InternalRagContextChunk[];
+  history: InternalChatTurn[];
+  tenantId: string;
+}
+
+export interface InternalChatResponsePayload {
+  answer: string;
+  model: string;
+  provider: string;
+  usedContextCount: number;
 }
 
 /**
@@ -55,7 +97,7 @@ export class AiProxyService {
   }
 
   async request<T>(path: string, options: InternalAiRequestOptions = {}): Promise<T> {
-    const { method = "GET", body, headers, timeoutMs = 10_000 } = options;
+    const { method = "GET", body, headers, timeoutMs = 30_000 } = options;
     const hasBody = body !== undefined;
     const requestHeaders = this.buildHeaders(headers, hasBody);
 
@@ -80,6 +122,24 @@ export class AiProxyService {
     }
 
     return (await response.json()) as T;
+  }
+
+  async generateEmbeddings(texts: string[]): Promise<InternalEmbeddingsResponse> {
+    return this.request<InternalEmbeddingsResponse>("/internal/embeddings", {
+      method: "POST",
+      body: { texts },
+      timeoutMs: 30_000,
+    });
+  }
+
+  async generateGroundedChat(
+    payload: InternalChatRequestPayload,
+  ): Promise<InternalChatResponsePayload> {
+    return this.request<InternalChatResponsePayload>("/internal/chat", {
+      method: "POST",
+      body: payload,
+      timeoutMs: 45_000,
+    });
   }
 
   async stream(
@@ -127,7 +187,7 @@ export class AiProxyService {
 
     const startedAt = performance.now();
     try {
-      const response = await fetch(this.resolveUrl("/internal/ping"), {
+      const response = await fetch(this.resolveUrl("/internal/health"), {
         method: "GET",
         headers: {
           Accept: "application/json",
@@ -139,9 +199,13 @@ export class AiProxyService {
       const latencyMs = Math.round(performance.now() - startedAt);
 
       if (response.ok) {
+        const body = (await response.json()) as Partial<InternalHealthPayload>;
         return {
           status: "up",
           latencyMs,
+          message: body.provider
+            ? `Internal FastAPI online (provider: ${body.provider}, ${body.embeddingDimensions ?? 1536}-dim)`
+            : undefined,
         };
       }
 

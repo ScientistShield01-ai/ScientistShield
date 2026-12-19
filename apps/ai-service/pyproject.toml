@@ -1,12 +1,13 @@
 [project]
 name = "ai-service"
-version = "0.1.0"
+version = "0.2.0"
 description = "Internal-only Python FastAPI AI/ML service for the Modular Monolith SaaS platform"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
     "pydantic>=2.10.0",
+    "httpx>=0.28.0",
 ]
 
 [build-system]
