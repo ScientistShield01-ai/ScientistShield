@@ -36,6 +36,22 @@ const ROLE_IDS = {
   VIEWER: "00000000-0000-4000-8000-000000000204",
 } as const;
 
+const FITNESS_SEED_IDS = {
+  ADMIN_PLAN_ACTIVE: "00000000-0000-4000-8000-000000001001",
+  ADMIN_PLAN_SECONDARY: "00000000-0000-4000-8000-000000001002",
+  MEMBER_PLAN_ACTIVE: "00000000-0000-4000-8000-000000001003",
+  ADMIN_WORKOUT_1: "00000000-0000-4000-8000-000000001101",
+  ADMIN_WORKOUT_2: "00000000-0000-4000-8000-000000001102",
+  ADMIN_WORKOUT_3: "00000000-0000-4000-8000-000000001103",
+  MEMBER_WORKOUT_1: "00000000-0000-4000-8000-000000001104",
+  MEMBER_WORKOUT_2: "00000000-0000-4000-8000-000000001105",
+  ADMIN_BIOMETRIC_1: "00000000-0000-4000-8000-000000001201",
+  ADMIN_BIOMETRIC_2: "00000000-0000-4000-8000-000000001202",
+  ADMIN_BIOMETRIC_3: "00000000-0000-4000-8000-000000001203",
+  MEMBER_BIOMETRIC_1: "00000000-0000-4000-8000-000000001204",
+  MEMBER_BIOMETRIC_2: "00000000-0000-4000-8000-000000001205",
+} as const;
+
 export const DEMO_ADMIN_EMAIL = "admin@scientistshield.local";
 export const DEMO_ADMIN_PASSWORD = "AdminPassword123!";
 export const DEMO_MEMBER_EMAIL = "member@scientistshield.local";
@@ -285,6 +301,218 @@ async function main(): Promise<void> {
           source: grant.source,
           expiresAt: null,
         },
+      });
+    }
+
+    // 7. Seed `fitness` schema (TrainingPlans, WorkoutSessions, BiometricLogs)
+    //    Uses opaque scalar tenantId & userId UUIDs (zero cross-schema foreign keys).
+    console.log("Seeding `fitness` schema (training plans, workout sessions, biometric telemetry)...");
+
+    const nowMs = Date.now();
+    const hoursAgo = (hours: number): Date => new Date(nowMs - hours * 60 * 60 * 1000);
+
+    const trainingPlansSeed = [
+      {
+        id: FITNESS_SEED_IDS.ADMIN_PLAN_ACTIVE,
+        tenantId: tenant.id,
+        userId: adminUser.id,
+        title: "VO2 Max & Aerobic Threshold Protocol",
+        goal: "Raise VO2 max by 8% and sustain 4.2 W/kg threshold power",
+        difficulty: "ADVANCED" as const,
+        durationWeeks: 8,
+        isActive: true,
+      },
+      {
+        id: FITNESS_SEED_IDS.ADMIN_PLAN_SECONDARY,
+        tenantId: tenant.id,
+        userId: adminUser.id,
+        title: "Posterior Chain & Core Stability Block",
+        goal: "Build structural resilience and eccentric strength under fatigue",
+        difficulty: "INTERMEDIATE" as const,
+        durationWeeks: 6,
+        isActive: false,
+      },
+      {
+        id: FITNESS_SEED_IDS.MEMBER_PLAN_ACTIVE,
+        tenantId: tenant.id,
+        userId: memberUser.id,
+        title: "Functional Hypertrophy & Mobility Phase 1",
+        goal: "Complete 4 structured strength + mobility sessions per week",
+        difficulty: "INTERMEDIATE" as const,
+        durationWeeks: 10,
+        isActive: true,
+      },
+    ];
+
+    for (const plan of trainingPlansSeed) {
+      await prisma.trainingPlan.upsert({
+        where: { id: plan.id },
+        update: {
+          tenantId: plan.tenantId,
+          userId: plan.userId,
+          title: plan.title,
+          goal: plan.goal,
+          difficulty: plan.difficulty,
+          durationWeeks: plan.durationWeeks,
+          isActive: plan.isActive,
+        },
+        create: plan,
+      });
+    }
+
+    const workoutSessionsSeed = [
+      {
+        id: FITNESS_SEED_IDS.ADMIN_WORKOUT_1,
+        tenantId: tenant.id,
+        userId: adminUser.id,
+        planId: FITNESS_SEED_IDS.ADMIN_PLAN_ACTIVE,
+        title: "4x4 Norwegian VO2 Max Intervals",
+        activityType: "HIIT" as const,
+        durationMinutes: 48,
+        caloriesBurned: 540,
+        perceivedExertion: 9,
+        notes: "Held 92-94% HRmax across all 4 intervals with 3-min active recovery.",
+        performedAt: hoursAgo(110),
+      },
+      {
+        id: FITNESS_SEED_IDS.ADMIN_WORKOUT_2,
+        tenantId: tenant.id,
+        userId: adminUser.id,
+        planId: FITNESS_SEED_IDS.ADMIN_PLAN_SECONDARY,
+        title: "Trap-Bar Deadlift & Unilateral Compound Lifts",
+        activityType: "STRENGTH" as const,
+        durationMinutes: 55,
+        caloriesBurned: 420,
+        perceivedExertion: 7,
+        notes: "5x5 @ 82% 1RM plus Bulgarian split squats and Pallof presses.",
+        performedAt: hoursAgo(62),
+      },
+      {
+        id: FITNESS_SEED_IDS.ADMIN_WORKOUT_3,
+        tenantId: tenant.id,
+        userId: adminUser.id,
+        planId: FITNESS_SEED_IDS.ADMIN_PLAN_ACTIVE,
+        title: "Zone 2 Aerodynamic Ergometer Ride",
+        activityType: "CYCLING" as const,
+        durationMinutes: 65,
+        caloriesBurned: 590,
+        perceivedExertion: 5,
+        notes: "Steady 215W cadence @ 136 bpm average heart rate.",
+        performedAt: hoursAgo(18),
+      },
+      {
+        id: FITNESS_SEED_IDS.MEMBER_WORKOUT_1,
+        tenantId: tenant.id,
+        userId: memberUser.id,
+        planId: FITNESS_SEED_IDS.MEMBER_PLAN_ACTIVE,
+        title: "Upper Body Push/Pull Hypertrophy",
+        activityType: "STRENGTH" as const,
+        durationMinutes: 52,
+        caloriesBurned: 395,
+        perceivedExertion: 8,
+        notes: "Weighted pull-ups, incline dumbbell press, and scapular retraction drills.",
+        performedAt: hoursAgo(80),
+      },
+      {
+        id: FITNESS_SEED_IDS.MEMBER_WORKOUT_2,
+        tenantId: tenant.id,
+        userId: memberUser.id,
+        planId: FITNESS_SEED_IDS.MEMBER_PLAN_ACTIVE,
+        title: "Thoracic & Hip Capsule Mobility Flow",
+        activityType: "MOBILITY" as const,
+        durationMinutes: 35,
+        caloriesBurned: 165,
+        perceivedExertion: 4,
+        notes: "90/90 hip rotations, deep squat holds, and banded shoulder dislocations.",
+        performedAt: hoursAgo(22),
+      },
+    ];
+
+    for (const workout of workoutSessionsSeed) {
+      await prisma.workoutSession.upsert({
+        where: { id: workout.id },
+        update: {
+          tenantId: workout.tenantId,
+          userId: workout.userId,
+          planId: workout.planId,
+          title: workout.title,
+          activityType: workout.activityType,
+          durationMinutes: workout.durationMinutes,
+          caloriesBurned: workout.caloriesBurned,
+          perceivedExertion: workout.perceivedExertion,
+          notes: workout.notes,
+          performedAt: workout.performedAt,
+        },
+        create: workout,
+      });
+    }
+
+    const biometricLogsSeed = [
+      {
+        id: FITNESS_SEED_IDS.ADMIN_BIOMETRIC_1,
+        tenantId: tenant.id,
+        userId: adminUser.id,
+        weightKg: 62.6,
+        restingHeartRate: 51,
+        sleepHours: 7.4,
+        readinessScore: 83,
+        recordedAt: hoursAgo(96),
+      },
+      {
+        id: FITNESS_SEED_IDS.ADMIN_BIOMETRIC_2,
+        tenantId: tenant.id,
+        userId: adminUser.id,
+        weightKg: 62.4,
+        restingHeartRate: 49,
+        sleepHours: 7.9,
+        readinessScore: 88,
+        recordedAt: hoursAgo(48),
+      },
+      {
+        id: FITNESS_SEED_IDS.ADMIN_BIOMETRIC_3,
+        tenantId: tenant.id,
+        userId: adminUser.id,
+        weightKg: 62.3,
+        restingHeartRate: 48,
+        sleepHours: 8.2,
+        readinessScore: 92,
+        recordedAt: hoursAgo(6),
+      },
+      {
+        id: FITNESS_SEED_IDS.MEMBER_BIOMETRIC_1,
+        tenantId: tenant.id,
+        userId: memberUser.id,
+        weightKg: 78.4,
+        restingHeartRate: 58,
+        sleepHours: 7.1,
+        readinessScore: 79,
+        recordedAt: hoursAgo(72),
+      },
+      {
+        id: FITNESS_SEED_IDS.MEMBER_BIOMETRIC_2,
+        tenantId: tenant.id,
+        userId: memberUser.id,
+        weightKg: 78.2,
+        restingHeartRate: 56,
+        sleepHours: 7.7,
+        readinessScore: 85,
+        recordedAt: hoursAgo(8),
+      },
+    ];
+
+    for (const bio of biometricLogsSeed) {
+      await prisma.biometricLog.upsert({
+        where: { id: bio.id },
+        update: {
+          tenantId: bio.tenantId,
+          userId: bio.userId,
+          weightKg: bio.weightKg,
+          restingHeartRate: bio.restingHeartRate,
+          sleepHours: bio.sleepHours,
+          readinessScore: bio.readinessScore,
+          recordedAt: bio.recordedAt,
+        },
+        create: bio,
       });
     }
 

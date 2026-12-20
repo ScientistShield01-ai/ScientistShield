@@ -35,6 +35,8 @@ const DOMAIN_MODULE_CATALOG: Record<
       "Track structured workout sessions, physiological metrics, and periodized training plans inside the isolated fitness PostgreSQL schema.",
     schemaBadge: "Schema: fitness",
     capabilities: ["Workout session telemetry", "Training load analytics", "Coaching progressions"],
+    workspaceHref: "/dashboard/fitness",
+    workspaceCta: "Open Fitness Workspace",
   },
   programming: {
     title: "Programming & Sandboxes",

@@ -205,18 +205,87 @@ model ModuleEntitlement {
 // Schema: fitness (Workouts, biometric logs, training plans)
 // ----------------------------------------------------------------------------
 
-model WorkoutSession {
-  id          String   @id @default(uuid()) @db.Uuid
-  // Opaque cross-schema references to core.Tenant and core.User (NO @relation)
-  tenantId    String   @db.Uuid
-  userId      String   @db.Uuid
-  title       String
-  durationSec Int
-  performedAt DateTime @default(now())
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+enum TrainingDifficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  ELITE
 
-  @@index([tenantId, userId])
+  @@schema("fitness")
+}
+
+enum WorkoutActivityType {
+  STRENGTH
+  CARDIO
+  HIIT
+  MOBILITY
+  RUNNING
+  CYCLING
+  SWIMMING
+  RECOVERY
+
+  @@schema("fitness")
+}
+
+model TrainingPlan {
+  id            String             @id @default(uuid()) @db.Uuid
+  // Opaque cross-schema references to core.Tenant and core.User (NO @relation)
+  tenantId      String             @db.Uuid
+  userId        String             @db.Uuid
+  title         String
+  goal          String
+  difficulty    TrainingDifficulty @default(INTERMEDIATE)
+  durationWeeks Int
+  isActive      Boolean            @default(true)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  // Intra-schema relation strictly within `fitness` schema
+  sessions WorkoutSession[]
+
+  @@index([tenantId, userId, isActive])
+  @@index([tenantId, userId, createdAt])
+  @@schema("fitness")
+}
+
+model WorkoutSession {
+  id                String              @id @default(uuid()) @db.Uuid
+  // Opaque cross-schema references to core.Tenant and core.User (NO @relation)
+  tenantId          String              @db.Uuid
+  userId            String              @db.Uuid
+  planId            String?             @db.Uuid
+  title             String
+  activityType      WorkoutActivityType @default(STRENGTH)
+  durationMinutes   Int
+  caloriesBurned    Int?
+  perceivedExertion Int?
+  notes             String?
+  performedAt       DateTime            @default(now())
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  // Intra-schema relation strictly within `fitness` schema
+  plan TrainingPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, userId, performedAt])
+  @@index([planId])
+  @@schema("fitness")
+}
+
+model BiometricLog {
+  id               String   @id @default(uuid()) @db.Uuid
+  // Opaque cross-schema references to core.Tenant and core.User (NO @relation)
+  tenantId         String   @db.Uuid
+  userId           String   @db.Uuid
+  weightKg         Float?
+  restingHeartRate Int?
+  sleepHours       Float?
+  readinessScore   Int
+  recordedAt       DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([tenantId, userId, recordedAt])
   @@schema("fitness")
 }
 
