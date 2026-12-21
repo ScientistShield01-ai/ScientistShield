@@ -4,6 +4,7 @@ import { RegisterRequestSchema } from "@repo/contracts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   AuthApiClientError,
   registerWithApi,
@@ -92,32 +93,39 @@ export default function RegisterPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-6 py-12">
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/"
-          className="text-xs font-medium text-slate-400 transition hover:text-sky-300"
+          className="text-xs font-medium text-slate-600 transition hover:text-sky-600 dark:text-slate-400 dark:hover:text-sky-300"
         >
           &larr; System Status
         </Link>
-        <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
-          core • Tenant Provisioning
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-md border border-emerald-600/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-300">
+            core • Tenant Provisioning
+          </span>
+          <ThemeToggle />
+        </div>
       </div>
 
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-8 shadow-2xl">
-        <h1 className="text-2xl font-bold tracking-tight text-white">
+      <section className="rounded-2xl border border-slate-200/90 bg-white/95 p-8 shadow-xl shadow-slate-200/70 dark:border-slate-800 dark:bg-slate-900/70 dark:shadow-2xl">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
           Create your ScientistShield Workspace
         </h1>
-        <p className="mt-1.5 text-sm text-slate-400">
-          Provisions an isolated tenant, <code className="font-mono text-xs text-emerald-300">OWNER</code>{" "}
-          RBAC role, and Free-tier module entitlements (<code className="font-mono text-xs">fitness</code>{" "}
-          &amp; <code className="font-mono text-xs">programming</code>).
+        <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
+          Provisions an isolated tenant,{" "}
+          <code className="font-mono text-xs text-emerald-700 dark:text-emerald-300">OWNER</code>{" "}
+          RBAC role, and Free-tier module entitlements (
+          <code className="font-mono text-xs text-slate-800 dark:text-slate-200">fitness</code>{" "}
+          &amp;{" "}
+          <code className="font-mono text-xs text-slate-800 dark:text-slate-200">programming</code>
+          ).
         </p>
 
         {formError && (
           <div
             role="alert"
-            className="mt-5 rounded-xl border border-rose-500/30 bg-rose-950/40 px-4 py-3 text-xs text-rose-200"
+            className="mt-5 rounded-xl border border-rose-500/35 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200"
           >
             {formError}
           </div>
@@ -125,7 +133,10 @@ export default function RegisterPage() {
 
         <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
           <div>
-            <label htmlFor="displayName" className="block text-xs font-medium text-slate-300">
+            <label
+              htmlFor="displayName"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
               Full Name
             </label>
             <input
@@ -136,15 +147,20 @@ export default function RegisterPage() {
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Dr. Ada Lovelace"
-              className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none focus:ring-1 focus:ring-sky-400"
+              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder-slate-500 dark:focus:border-sky-400 dark:focus:ring-sky-400"
             />
             {fieldErrors.displayName && (
-              <p className="mt-1 text-xs text-rose-400">{fieldErrors.displayName}</p>
+              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                {fieldErrors.displayName}
+              </p>
             )}
           </div>
 
           <div>
-            <label htmlFor="workspaceName" className="block text-xs font-medium text-slate-300">
+            <label
+              htmlFor="workspaceName"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
               Workspace / Organization Name{" "}
               <span className="font-normal text-slate-500">(optional)</span>
             </label>
@@ -155,15 +171,20 @@ export default function RegisterPage() {
               value={workspaceName}
               onChange={(e) => setWorkspaceName(e.target.value)}
               placeholder="Analytical Engine Research"
-              className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none focus:ring-1 focus:ring-sky-400"
+              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder-slate-500 dark:focus:border-sky-400 dark:focus:ring-sky-400"
             />
             {fieldErrors.workspaceName && (
-              <p className="mt-1 text-xs text-rose-400">{fieldErrors.workspaceName}</p>
+              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                {fieldErrors.workspaceName}
+              </p>
             )}
           </div>
 
           <div>
-            <label htmlFor="email" className="block text-xs font-medium text-slate-300">
+            <label
+              htmlFor="email"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
               Work Email
             </label>
             <input
@@ -174,15 +195,18 @@ export default function RegisterPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="ada@analytical.org"
-              className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none focus:ring-1 focus:ring-sky-400"
+              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder-slate-500 dark:focus:border-sky-400 dark:focus:ring-sky-400"
             />
             {fieldErrors.email && (
-              <p className="mt-1 text-xs text-rose-400">{fieldErrors.email}</p>
+              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{fieldErrors.email}</p>
             )}
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-xs font-medium text-slate-300">
+            <label
+              htmlFor="password"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
               Password
             </label>
             <input
@@ -193,10 +217,12 @@ export default function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Minimum 8 chars, upper, lower & number"
-              className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none focus:ring-1 focus:ring-sky-400"
+              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder-slate-500 dark:focus:border-sky-400 dark:focus:ring-sky-400"
             />
             {fieldErrors.password ? (
-              <p className="mt-1 text-xs text-rose-400">{fieldErrors.password}</p>
+              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                {fieldErrors.password}
+              </p>
             ) : (
               <p className="mt-1 text-[11px] text-slate-500">
                 Validated via <code className="font-mono">@repo/contracts</code>: 8+ characters with
@@ -208,15 +234,18 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="mt-2 w-full rounded-lg bg-sky-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-2 w-full rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-sky-500 dark:text-slate-950 dark:shadow-none dark:hover:bg-sky-400"
           >
             {isSubmitting ? "Provisioning Workspace..." : "Create Account & Continue"}
           </button>
         </form>
 
-        <p className="mt-6 border-t border-slate-800 pt-5 text-center text-xs text-slate-400">
+        <p className="mt-6 border-t border-slate-200 pt-5 text-center text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
           Already have an account?{" "}
-          <Link href="/login" className="font-semibold text-sky-300 hover:text-sky-200">
+          <Link
+            href="/login"
+            className="font-semibold text-sky-700 hover:text-sky-600 dark:text-sky-300 dark:hover:text-sky-200"
+          >
             Sign in
           </Link>
         </p>

@@ -1,11 +1,8 @@
 "use client";
 
 import {
-  FITNESS_DIFFICULTIES,
   FITNESS_STUDIO_TITLE,
   type CurrentUserProfile,
-  type FitnessDifficulty,
-  type FitnessDiscipline,
   type FitnessLanguage,
   type FitnessLessonCard,
   type FitnessLessonDetail,
@@ -15,11 +12,29 @@ import {
 } from "@repo/contracts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdminContentStudio } from "@/components/fitness/admin-content-studio";
 import { AnatomyVisualizer } from "@/components/fitness/anatomy-visualizer";
+import {
+  filterGloLessons,
+  filterGloPaths,
+  formatGloLevel,
+  GloBrandMark,
+  GloClassCard,
+  type GloFilterState,
+  GloProgramCard,
+  GloProgramDrawer,
+  GloSearchHero,
+  getFirstName,
+  getTimeOfDayGreeting,
+  getUserInitials,
+  hasActiveGloFilters,
+  INITIAL_GLO_FILTER_STATE,
+  LevelBarsIcon,
+} from "@/components/fitness/glo-studio-primitives";
 import { KindleSpeechifyReader } from "@/components/fitness/kindle-speechify-reader";
 import { YoutubeStudioPlayer } from "@/components/fitness/youtube-studio-player";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   AuthApiClientError,
   logoutWithApi,
@@ -32,39 +47,28 @@ import {
   upsertFitnessLessonProgress,
 } from "@/lib/fitness-api";
 
-type WorkspaceTab = "explore" | "studio" | "admin";
+type GloNavTab = "today" | "search" | "practice" | "admin";
+type PracticeSectionFilter = "all" | "programs" | "in_progress" | "mastered";
 
-function masteryBadgeMeta(
-  status: FitnessMasteryStatus,
-  lang: FitnessLanguage,
-): { label: string; classes: string } {
+function masteryLabel(status: FitnessMasteryStatus): string {
   switch (status) {
     case "MASTERED":
-      return {
-        label: lang === "hi" ? "सिद्ध (Mastered)" : "Mastered",
-        classes: "border-emerald-400/45 bg-emerald-500/15 text-emerald-200",
-      };
+      return "Mastered";
     case "IN_PROGRESS":
-      return {
-        label: lang === "hi" ? "अभ्यास जारी (In Progress)" : "In Progress",
-        classes: "border-amber-400/45 bg-amber-500/15 text-amber-200",
-      };
+      return "In Progress";
     case "NOT_STARTED":
-      return {
-        label: lang === "hi" ? "आरंभ करें (Not Started)" : "Not Started",
-        classes: "border-stone-700 bg-stone-900/90 text-stone-400",
-      };
+      return "Not Started";
   }
 }
 
-function difficultyBadgeClasses(difficulty: FitnessDifficulty): string {
-  switch (difficulty) {
-    case "BEGINNER":
-      return "border-teal-400/35 bg-teal-500/10 text-teal-200";
-    case "INTERMEDIATE":
-      return "border-amber-400/35 bg-amber-500/10 text-amber-200";
-    case "ADVANCED":
-      return "border-rose-400/35 bg-rose-500/10 text-rose-200";
+function masteryPillClasses(status: FitnessMasteryStatus): string {
+  switch (status) {
+    case "MASTERED":
+      return "border-emerald-500/35 bg-emerald-500/15 text-emerald-800 dark:border-emerald-400/35 dark:text-emerald-200";
+    case "IN_PROGRESS":
+      return "border-amber-500/35 bg-amber-500/15 text-amber-800 dark:border-amber-400/35 dark:text-amber-200";
+    case "NOT_STARTED":
+      return "border-stone-200 bg-stone-100 text-stone-600 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-300";
   }
 }
 
@@ -73,29 +77,31 @@ export default function FitnessWorkspacePage() {
 
   const [profile, setProfile] = useState<CurrentUserProfile | null>(null);
   const [initializing, setInitializing] = useState(true);
-  const [syncing, setSyncing] = useState(false);
   const [fatalError, setFatalError] = useState<string | null>(null);
   const [forbiddenState, setForbiddenState] = useState<{
     code: string;
     message: string;
   } | null>(null);
 
-  // Studio data state
+  // Studio catalog & active lesson state
   const [overview, setOverview] = useState<FitnessOverviewResponse | null>(null);
   const [allLessons, setAllLessons] = useState<FitnessLessonCard[]>([]);
   const [activeLesson, setActiveLesson] = useState<FitnessLessonDetail | null>(null);
   const [loadingLesson, setLoadingLesson] = useState(false);
 
-  // UI & Filter state
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>("explore");
-  const [language, setLanguage] = useState<FitnessLanguage>("hi");
+  // Glo navigation & drawer state ("Search" is default active view per Glo.com layout)
+  const [activeTab, setActiveTab] = useState<GloNavTab>("search");
+  const [practiceFilter, setPracticeFilter] = useState<PracticeSectionFilter>("all");
+  const [drawerProgramId, setDrawerProgramId] = useState<string | null>(null);
+  const [filters, setFilters] = useState<GloFilterState>(INITIAL_GLO_FILTER_STATE);
+
+  // Reader-only bilingual toggle state (main UI defaults cleanly to English)
+  const [readerLanguage, setReaderLanguage] = useState<FitnessLanguage>("en");
   const [theaterMode, setTheaterMode] = useState(false);
 
-  const [selectedDiscipline, setSelectedDiscipline] = useState<FitnessDiscipline | "ALL">("ALL");
-  const [selectedStyle, setSelectedStyle] = useState<string>("ALL");
-  const [selectedDifficulty, setSelectedDifficulty] = useState<FitnessDifficulty | "ALL">("ALL");
-  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
-  const [searchQuery, setSearchQuery] = useState<string>("");
+  // Avatar dropdown state
+  const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
+  const avatarMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Practice logger state inside Interactive Lesson Studio
   const [logMinutes, setLogMinutes] = useState<string>("15");
@@ -103,10 +109,28 @@ export default function FitnessWorkspacePage() {
   const [savingProgress, setSavingProgress] = useState(false);
   const [progressNotice, setProgressNotice] = useState<string | null>(null);
 
-  const isAdminOrOwner = useMemo(() => {
-    if (!profile) {
-      return false;
+  useEffect(() => {
+    if (!avatarMenuOpen) return;
+    function handleOutside(e: MouseEvent) {
+      if (avatarMenuRef.current && !avatarMenuRef.current.contains(e.target as Node)) {
+        setAvatarMenuOpen(false);
+      }
     }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setAvatarMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [avatarMenuOpen]);
+
+  const isAdminOrOwner = useMemo(() => {
+    if (!profile) return false;
     return (
       profile.role === "ADMIN" ||
       profile.role === "OWNER" ||
@@ -136,7 +160,6 @@ export default function FitnessWorkspacePage() {
   );
 
   const loadStudioCatalog = useCallback(async () => {
-    setSyncing(true);
     try {
       const [overviewRes, lessonsRes] = await Promise.all([
         fetchFitnessOverview(),
@@ -145,18 +168,10 @@ export default function FitnessWorkspacePage() {
       setOverview(overviewRes);
       setAllLessons(lessonsRes.lessons);
       setForbiddenState(null);
-
-      // Adopt preferredLanguage from most recent user progress if present
-      const firstPref = overviewRes.continuePracticing[0]?.userProgress?.preferredLanguage;
-      if (firstPref) {
-        setLanguage(firstPref);
-      }
     } catch (error) {
       if (!handleApiEntitlementOrAuthError(error)) {
         throw error;
       }
-    } finally {
-      setSyncing(false);
     }
   }, [handleApiEntitlementOrAuthError]);
 
@@ -173,9 +188,7 @@ export default function FitnessWorkspacePage() {
       await loadStudioCatalog();
     } catch (error) {
       setFatalError(
-        error instanceof Error
-          ? error.message
-          : `Unable to initialize ${FITNESS_STUDIO_TITLE}.`,
+        error instanceof Error ? error.message : `Unable to load ${FITNESS_STUDIO_TITLE}.`,
       );
     } finally {
       setInitializing(false);
@@ -195,17 +208,14 @@ export default function FitnessWorkspacePage() {
         setActiveLesson(detail);
         setLogMinutes(String(detail.durationMinutes));
         setJournalNotes(detail.userProgress?.notes ?? "");
-        if (detail.userProgress?.preferredLanguage) {
-          setLanguage(detail.userProgress.preferredLanguage);
-        }
-        setActiveTab("studio");
+        setReaderLanguage(detail.userProgress?.preferredLanguage ?? "en");
         if (typeof window !== "undefined") {
           window.scrollTo({ top: 0, behavior: "smooth" });
         }
       } catch (error) {
         if (!handleApiEntitlementOrAuthError(error)) {
           setProgressNotice(
-            error instanceof Error ? error.message : "Failed to load interactive lesson.",
+            error instanceof Error ? error.message : "Failed to open class.",
           );
         }
       } finally {
@@ -215,6 +225,22 @@ export default function FitnessWorkspacePage() {
     [handleApiEntitlementOrAuthError],
   );
 
+  const handleQuickCardStatusChange = useCallback(
+    async (lessonId: string, status: FitnessMasteryStatus) => {
+      try {
+        await upsertFitnessLessonProgress(lessonId, {
+          status,
+          incrementPractice: false,
+          practiceMinutes: 0,
+        });
+        await loadStudioCatalog();
+      } catch (error) {
+        handleApiEntitlementOrAuthError(error);
+      }
+    },
+    [handleApiEntitlementOrAuthError, loadStudioCatalog],
+  );
+
   async function handleProgressUpdate(options: {
     status?: FitnessMasteryStatus;
     incrementPractice?: boolean;
@@ -222,9 +248,7 @@ export default function FitnessWorkspacePage() {
     saveNotes?: boolean;
     nextLanguage?: FitnessLanguage;
   }): Promise<void> {
-    if (!activeLesson) {
-      return;
-    }
+    if (!activeLesson) return;
     setSavingProgress(true);
     setProgressNotice(null);
     try {
@@ -232,7 +256,7 @@ export default function FitnessWorkspacePage() {
         ...(options.status ? { status: options.status } : {}),
         incrementPractice: options.incrementPractice ?? false,
         practiceMinutes: options.practiceMinutes ?? 0,
-        preferredLanguage: options.nextLanguage ?? language,
+        preferredLanguage: options.nextLanguage ?? readerLanguage,
         ...(options.saveNotes ? { notes: journalNotes.trim() || null } : {}),
       });
 
@@ -243,19 +267,17 @@ export default function FitnessWorkspacePage() {
       setActiveLesson(refreshedDetail);
       setJournalNotes(refreshedDetail.userProgress?.notes ?? "");
 
-      setProgressNotice(
-        options.incrementPractice
-          ? language === "hi"
-            ? `अभ्यास सत्र दर्ज किया गया (+${options.practiceMinutes ?? 0} मिनट)।`
-            : `Logged practice session (+${options.practiceMinutes ?? 0} min).`
-          : language === "hi"
-            ? "मास्टरी प्रगति सुरक्षित की गई।"
-            : "Mastery progress saved.",
-      );
+      if (!options.nextLanguage) {
+        setProgressNotice(
+          options.incrementPractice
+            ? `Logged practice session (+${options.practiceMinutes ?? 0} mins).`
+            : "Progress saved.",
+        );
+      }
     } catch (error) {
       if (!handleApiEntitlementOrAuthError(error)) {
         setProgressNotice(
-          error instanceof Error ? error.message : "Unable to save lesson progress.",
+          error instanceof Error ? error.message : "Unable to save progress.",
         );
       }
     } finally {
@@ -264,141 +286,59 @@ export default function FitnessWorkspacePage() {
   }
 
   async function handleSignOut(): Promise<void> {
+    setAvatarMenuOpen(false);
     await logoutWithApi();
     router.replace("/login");
   }
 
-  // Dynamic Filter Options derived from catalog
+  // Derived filter catalogs
   const availableStyles = useMemo(() => {
     const set = new Set<string>();
-    for (const l of allLessons) {
-      if (selectedDiscipline === "ALL" || l.discipline === selectedDiscipline) {
-        set.add(l.style);
-      }
+    for (const lesson of allLessons) {
+      set.add(lesson.style);
     }
     return Array.from(set).sort();
-  }, [allLessons, selectedDiscipline]);
+  }, [allLessons]);
 
   const availableCategories = useMemo(() => {
     const set = new Set<string>();
-    for (const l of allLessons) {
-      if (selectedDiscipline === "ALL" || l.discipline === selectedDiscipline) {
-        set.add(l.category);
-      }
+    for (const lesson of allLessons) {
+      set.add(lesson.category);
     }
     return Array.from(set).sort();
-  }, [allLessons, selectedDiscipline]);
+  }, [allLessons]);
 
-  const filteredPaths = useMemo((): FitnessPathSummary[] => {
-    const paths = overview?.paths ?? [];
-    const q = searchQuery.trim().toLowerCase();
+  const filteredLessons = useMemo(
+    () => filterGloLessons(allLessons, filters),
+    [allLessons, filters],
+  );
 
-    return paths.filter((path) => {
-      if (selectedDiscipline !== "ALL" && path.discipline !== selectedDiscipline) {
-        return false;
-      }
-      if (
-        selectedStyle !== "ALL" &&
-        path.style.toLowerCase() !== selectedStyle.toLowerCase() &&
-        !path.steps.some((s) => s.style.toLowerCase() === selectedStyle.toLowerCase())
-      ) {
-        return false;
-      }
-      if (
-        selectedDifficulty !== "ALL" &&
-        path.difficulty !== selectedDifficulty &&
-        !path.steps.some((s) => s.difficulty === selectedDifficulty)
-      ) {
-        return false;
-      }
-      if (
-        selectedCategory !== "ALL" &&
-        !path.steps.some((s) => s.category.toLowerCase() === selectedCategory.toLowerCase())
-      ) {
-        return false;
-      }
-      if (q) {
-        const hay = [
-          path.titleEn,
-          path.titleHi,
-          path.descriptionEn,
-          path.descriptionHi,
-          path.style,
-          ...path.steps.flatMap((s) => [
-            s.titleEn,
-            s.titleHi,
-            s.sanskritOrAltName ?? "",
-            s.category,
-          ]),
-        ]
-          .join(" ")
-          .toLowerCase();
-        if (!hay.includes(q)) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [
-    overview?.paths,
-    searchQuery,
-    selectedCategory,
-    selectedDifficulty,
-    selectedDiscipline,
-    selectedStyle,
-  ]);
+  const filteredPaths = useMemo(
+    () => filterGloPaths(overview?.paths ?? [], filters),
+    [overview?.paths, filters],
+  );
 
-  const filteredLessons = useMemo((): FitnessLessonCard[] => {
-    const q = searchQuery.trim().toLowerCase();
-    return allLessons.filter((lesson) => {
-      if (selectedDiscipline !== "ALL" && lesson.discipline !== selectedDiscipline) {
-        return false;
-      }
-      if (selectedStyle !== "ALL" && lesson.style.toLowerCase() !== selectedStyle.toLowerCase()) {
-        return false;
-      }
-      if (selectedDifficulty !== "ALL" && lesson.difficulty !== selectedDifficulty) {
-        return false;
-      }
-      if (
-        selectedCategory !== "ALL" &&
-        lesson.category.toLowerCase() !== selectedCategory.toLowerCase()
-      ) {
-        return false;
-      }
-      if (q) {
-        const hay = [
-          lesson.titleEn,
-          lesson.titleHi,
-          lesson.subtitleEn,
-          lesson.subtitleHi,
-          lesson.sanskritOrAltName ?? "",
-          lesson.style,
-          lesson.category,
-        ]
-          .join(" ")
-          .toLowerCase();
-        if (!hay.includes(q)) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [
-    allLessons,
-    searchQuery,
-    selectedCategory,
-    selectedDifficulty,
-    selectedDiscipline,
-    selectedStyle,
-  ]);
+  const inProgressLessons = useMemo(
+    () => allLessons.filter((l) => l.userProgress?.status === "IN_PROGRESS"),
+    [allLessons],
+  );
+
+  const masteredLessons = useMemo(
+    () => allLessons.filter((l) => l.userProgress?.status === "MASTERED"),
+    [allLessons],
+  );
+
+  const activeDrawerProgram: FitnessPathSummary | null = useMemo(() => {
+    if (!drawerProgramId || !overview) return null;
+    return overview.paths.find((p) => p.id === drawerProgramId) ?? null;
+  }, [drawerProgramId, overview]);
 
   if (initializing) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-6xl items-center justify-center bg-[#0C0F14] px-6 text-stone-100">
-        <div className="rounded-2xl border border-stone-800 bg-stone-900/70 px-6 py-4 text-sm text-stone-300">
-          Verifying <code className="font-mono text-amber-300">@RequireModule(&apos;fitness&apos;)</code>{" "}
-          entitlement &amp; loading {FITNESS_STUDIO_TITLE}...
+      <main className="flex min-h-screen items-center justify-center bg-[#FAF8F5] px-6 text-stone-900 dark:bg-[#0C0F14] dark:text-stone-100">
+        <div className="flex items-center gap-3 text-sm text-stone-500 dark:text-stone-400">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-stone-900 dark:bg-white" />
+          <span>Loading studio…</span>
         </div>
       </main>
     );
@@ -406,1172 +346,836 @@ export default function FitnessWorkspacePage() {
 
   if (fatalError || !profile) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center bg-[#0C0F14] px-6 text-stone-100">
-        <div className="rounded-3xl border border-rose-500/30 bg-rose-950/30 p-6">
-          <h1 className="text-lg font-semibold text-rose-200">{FITNESS_STUDIO_TITLE}</h1>
-          <p className="mt-2 text-xs text-rose-200/80">
-            {fatalError ?? "Unable to verify authenticated session."}
+      <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center bg-[#FAF8F5] px-6 text-stone-900 dark:bg-[#0C0F14] dark:text-stone-100">
+        <div className="rounded-2xl border border-stone-200 bg-white p-7 shadow-sm dark:border-stone-800 dark:bg-[#141923]">
+          <h1 className="text-lg font-semibold text-stone-900 dark:text-white">
+            Unable to open Fitness Studio
+          </h1>
+          <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
+            {fatalError ?? "Your session could not be verified."}
           </p>
-          <div className="mt-4 flex gap-3">
+          <div className="mt-5 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => void initializeWorkspace()}
-              className="rounded-full border border-stone-700 bg-stone-900 px-4 py-2 text-xs font-semibold text-stone-200 hover:bg-stone-800"
+              className="rounded-full bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 dark:bg-white dark:text-stone-950 dark:hover:bg-stone-200"
             >
-              Retry
+              Try again
             </button>
             <Link
               href="/dashboard"
-              className="rounded-full bg-amber-400 px-4 py-2 text-xs font-bold text-stone-950 hover:bg-amber-300"
+              className="rounded-full border border-stone-300 px-4 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"
             >
-              Back to Dashboard
+              Main Dashboard
             </Link>
+            <ThemeToggle />
           </div>
         </div>
       </main>
     );
   }
 
+  const userInitials = getUserInitials(profile.displayName);
+  const firstName = getFirstName(profile.displayName);
+
+  const navItems: Array<{ key: GloNavTab; label: string }> = [
+    { key: "today", label: "Today" },
+    { key: "search", label: "Search" },
+    { key: "practice", label: "Practice" },
+    ...(isAdminOrOwner ? [{ key: "admin" as const, label: "Studio Admin" }] : []),
+  ];
+
   return (
-    <div className="min-h-screen bg-[#0C0F14] text-stone-100">
-      {/* Top Glo-Style Studio Header */}
-      <header className="sticky top-0 z-30 border-b border-stone-800/90 bg-[#0C0F14]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href="/dashboard"
-              className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-1 text-xs font-bold tracking-wide text-amber-200 transition hover:bg-amber-500/20"
-            >
-              ScientistShield
-            </Link>
-            <span className="text-xs text-stone-600">/</span>
-            <span className="font-serif text-base font-bold text-white">
-              {FITNESS_STUDIO_TITLE}
-            </span>
-            <span className="rounded-full border border-teal-500/30 bg-teal-500/10 px-2.5 py-0.5 font-mono text-[11px] text-teal-300">
-              Schema: fitness
-            </span>
+    <div className="min-h-screen bg-[#FAF8F5] text-stone-900 dark:bg-[#0C0F14] dark:text-stone-100">
+      {/* ================================================================== */}
+      {/* SINGLE-ROW SERENE GLO.COM TOP BAR                                  */}
+      {/* ================================================================== */}
+      <header className="sticky top-0 z-40 border-b border-stone-200/85 bg-white/95 backdrop-blur-md dark:border-stone-800/85 dark:bg-[#0C0F14]/95">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-6">
+          {/* Left: Minimalist Brand Mark + Underlined Tabs */}
+          <div className="flex h-full items-center gap-7 sm:gap-9">
+            <GloBrandMark
+              onClick={() => {
+                setActiveLesson(null);
+                setActiveTab("search");
+              }}
+            />
+
+            <nav aria-label="Studio navigation" className="flex h-full items-center gap-5 sm:gap-7">
+              {navItems.map((tab) => {
+                const isActive = !activeLesson && activeTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    data-testid={`glo-nav-${tab.key}`}
+                    onClick={() => {
+                      setActiveLesson(null);
+                      setActiveTab(tab.key);
+                    }}
+                    className={`relative inline-flex h-full items-center text-sm font-medium transition-colors focus-visible:outline-none ${
+                      isActive
+                        ? "text-stone-950 after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-stone-950 dark:text-white dark:after:bg-white"
+                        : "text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </nav>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Global Hindi / English Switcher */}
-            <div className="inline-flex rounded-full border border-stone-700 bg-stone-900 p-0.5 text-xs font-semibold">
+          {/* Right: Only <ThemeToggle /> + Circular User Initials Avatar with Dropdown */}
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+
+            <div ref={avatarMenuRef} className="relative">
               <button
                 type="button"
-                onClick={() => setLanguage("hi")}
-                className={`rounded-full px-3 py-1 transition ${
-                  language === "hi"
-                    ? "bg-amber-400 text-stone-950"
-                    : "text-stone-300 hover:text-white"
-                }`}
+                aria-label="Account menu"
+                aria-expanded={avatarMenuOpen}
+                data-testid="glo-user-avatar-btn"
+                onClick={() => setAvatarMenuOpen((prev) => !prev)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-stone-900 text-xs font-semibold tracking-wide text-white shadow-sm transition hover:bg-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:bg-stone-100 dark:text-stone-950 dark:hover:bg-white"
               >
-                हिन्दी
+                {userInitials}
               </button>
-              <button
-                type="button"
-                onClick={() => setLanguage("en")}
-                className={`rounded-full px-3 py-1 transition ${
-                  language === "en"
-                    ? "bg-amber-400 text-stone-950"
-                    : "text-stone-300 hover:text-white"
-                }`}
-              >
-                English
-              </button>
+
+              {avatarMenuOpen && (
+                <div
+                  role="menu"
+                  data-testid="glo-user-dropdown"
+                  className="absolute right-0 top-11 z-50 w-56 rounded-2xl border border-stone-200 bg-white py-2 text-xs shadow-xl dark:border-stone-800 dark:bg-[#161B26]"
+                >
+                  <div className="border-b border-stone-100 px-4 py-2.5 dark:border-stone-800">
+                    <p className="truncate font-semibold text-stone-900 dark:text-white">
+                      {profile.displayName}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] text-stone-500 dark:text-stone-400">
+                      {profile.email}
+                    </p>
+                  </div>
+
+                  <div className="py-1">
+                    <Link
+                      href="/dashboard"
+                      role="menuitem"
+                      onClick={() => setAvatarMenuOpen(false)}
+                      className="flex items-center px-4 py-2 text-stone-700 transition hover:bg-stone-100 hover:text-stone-950 dark:text-stone-200 dark:hover:bg-stone-800/80 dark:hover:text-white"
+                    >
+                      Main Dashboard
+                    </Link>
+                    <Link
+                      href="/fitness"
+                      role="menuitem"
+                      onClick={() => setAvatarMenuOpen(false)}
+                      className="flex items-center px-4 py-2 text-stone-700 transition hover:bg-stone-100 hover:text-stone-950 dark:text-stone-200 dark:hover:bg-stone-800/80 dark:hover:text-white"
+                    >
+                      Public Showcase
+                    </Link>
+                  </div>
+
+                  <div className="border-t border-stone-100 pt-1 dark:border-stone-800">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void handleSignOut()}
+                      className="flex w-full items-center px-4 py-2 text-left font-medium text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                    >
+                      Sign Out
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
-
-            <Link
-              href="/fitness"
-              className="rounded-full border border-stone-700 bg-stone-900 px-3 py-1.5 text-xs font-medium text-stone-300 transition hover:border-amber-400/50 hover:text-white"
-            >
-              {language === "hi" ? "पब्लिक शोकेस" : "Public Showcase"}
-            </Link>
-
-            <div className="rounded-full border border-stone-800 bg-stone-950/80 px-3 py-1 text-xs text-stone-300">
-              {profile.displayName}{" "}
-              <span className="font-mono text-[11px] text-amber-300">({profile.role})</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => void loadStudioCatalog()}
-              disabled={syncing || Boolean(forbiddenState)}
-              className="rounded-full border border-stone-700 bg-stone-900 px-3 py-1.5 text-xs font-medium text-stone-300 transition hover:border-stone-500 hover:text-white disabled:opacity-50"
-            >
-              {syncing ? "Syncing..." : "Refresh"}
-            </button>
-
-            <Link
-              href="/dashboard"
-              className="rounded-full border border-stone-700 bg-stone-900 px-3 py-1.5 text-xs font-medium text-stone-200 transition hover:bg-stone-800"
-            >
-              &larr; Dashboard
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => void handleSignOut()}
-              className="rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20"
-            >
-              Sign Out
-            </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-6 py-8">
-        {/* Clean 403 Forbidden Entitlement Handling */}
-        {forbiddenState ? (
+      {/* Loading Overlay Bar when opening a class */}
+      {loadingLesson && (
+        <div className="fixed inset-x-0 top-16 z-30 h-0.5 animate-pulse bg-stone-900 dark:bg-white" />
+      )}
+
+      {/* ================================================================== */}
+      {/* 403 MODULE ENTITLEMENT LOCKED STATE                                */}
+      {/* ================================================================== */}
+      {forbiddenState ? (
+        <main className="mx-auto max-w-2xl px-6 py-16">
           <section
             data-testid="fitness-entitlement-locked"
-            className="mx-auto my-12 max-w-2xl rounded-3xl border border-amber-500/40 bg-stone-900/75 p-8 shadow-2xl"
+            className="rounded-2xl border border-stone-200 bg-white p-8 shadow-sm dark:border-stone-800 dark:bg-[#141923]"
           >
-            <div className="flex items-center gap-3">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-amber-500/40 bg-amber-500/15 text-amber-300">
-                🔒
-              </span>
-              <div>
-                <span className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-300">
-                  HTTP 403 Forbidden • {forbiddenState.code}
-                </span>
-                <h1 className="text-xl font-bold text-white">
-                  {FITNESS_STUDIO_TITLE} Not Entitled
-                </h1>
-              </div>
-            </div>
-
-            <p className="mt-4 text-sm leading-relaxed text-stone-300">{forbiddenState.message}</p>
-
-            <div className="mt-5 rounded-2xl border border-stone-800 bg-stone-950/80 p-4 font-mono text-xs text-stone-400">
-              <div>Account: {profile.email}</div>
-              <div className="mt-1">
-                Tenant: {profile.tenant.name} ({profile.tenant.slug})
-              </div>
-              <div className="mt-1">
-                Enforced Guard:{" "}
-                <span className="text-amber-300">
-                  JwtAuthGuard + ModuleEntitlementGuard (@RequireModule(&apos;fitness&apos;))
-                </span>
-              </div>
-            </div>
-
+            <span className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+              Membership Access Required
+            </span>
+            <h1 className="mt-1.5 text-2xl font-semibold text-stone-900 dark:text-white">
+              Fitness Studio is not enabled for this workspace
+            </h1>
+            <p className="mt-3 text-sm leading-relaxed text-stone-600 dark:text-stone-300">
+              {forbiddenState.message}
+            </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
                 href="/dashboard"
-                className="rounded-full bg-amber-400 px-5 py-2 text-xs font-bold text-stone-950 transition hover:bg-amber-300"
+                className="rounded-full bg-stone-900 px-5 py-2 text-xs font-semibold text-white transition hover:bg-stone-800 dark:bg-white dark:text-stone-950 dark:hover:bg-stone-200"
               >
-                Return to Workspace Dashboard
+                Main Dashboard
               </Link>
               <Link
                 href="/fitness"
-                className="rounded-full border border-stone-700 bg-stone-900 px-5 py-2 text-xs font-semibold text-stone-200 transition hover:bg-stone-800"
+                className="rounded-full border border-stone-300 px-5 py-2 text-xs font-medium text-stone-700 transition hover:bg-stone-50 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-800"
               >
-                View Public Fitness Showcase
+                Public Showcase
               </Link>
             </div>
           </section>
-        ) : (
-          <>
-            {/* Studio Overview KPI Cards */}
-            <section aria-label="Studio Practice Summary" className="mb-7">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <article className="rounded-3xl border border-stone-800 bg-stone-900/55 p-5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-                      {language === "hi" ? "कुल अभ्यास सत्र" : "Practice Sessions"}
-                    </span>
-                    <span className="rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
-                      {overview?.metrics.currentStreakDays ?? 0}d streak
-                    </span>
-                  </div>
-                  <div className="mt-2.5 flex items-baseline gap-1.5">
-                    <span className="font-serif text-3xl font-bold text-white">
-                      {overview?.metrics.totalPracticeSessions ?? 0}
-                    </span>
-                    <span className="text-xs text-stone-400">
-                      {language === "hi" ? "सत्र" : "sessions"}
-                    </span>
-                  </div>
-                </article>
-
-                <article className="rounded-3xl border border-stone-800 bg-stone-900/55 p-5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-                      {language === "hi" ? "सचेत अभ्यास समय" : "Mindful Practice Time"}
-                    </span>
-                    <span className="rounded-full border border-teal-400/35 bg-teal-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-teal-200">
-                      Studio Log
-                    </span>
-                  </div>
-                  <div className="mt-2.5 flex items-baseline gap-1.5">
-                    <span className="font-serif text-3xl font-bold text-teal-200">
-                      {overview?.metrics.totalPracticeMinutes ?? 0}
-                    </span>
-                    <span className="text-xs text-stone-400">
-                      {language === "hi" ? "मिनट" : "minutes"}
-                    </span>
-                  </div>
-                </article>
-
-                <article className="rounded-3xl border border-stone-800 bg-stone-900/55 p-5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-                      {language === "hi" ? "सिद्ध आसन एवं कौशल" : "Mastered Poses & Skills"}
-                    </span>
-                    <span className="rounded-full border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-200">
-                      {overview?.metrics.inProgressCount ?? 0} active
-                    </span>
-                  </div>
-                  <div className="mt-2.5 flex items-baseline gap-1.5">
-                    <span className="font-serif text-3xl font-bold text-emerald-300">
-                      {overview?.metrics.masteredCount ?? 0}
-                    </span>
-                    <span className="text-xs text-stone-400">
-                      / {overview?.metrics.totalLessonsCount ?? 0}
-                    </span>
-                  </div>
-                </article>
-
-                <article className="rounded-3xl border border-stone-800 bg-stone-900/55 p-5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-                      {language === "hi" ? "प्रगति पथ (Paths)" : "Progression Journeys"}
-                    </span>
-                    <span className="rounded-full border border-indigo-400/35 bg-indigo-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-200">
-                      {overview?.paths.length ?? 0} available
-                    </span>
-                  </div>
-                  <div className="mt-2.5 flex items-baseline gap-1.5">
-                    <span className="font-serif text-3xl font-bold text-indigo-200">
-                      {overview?.metrics.activePathsCount ?? 0}
-                    </span>
-                    <span className="text-xs text-stone-400">
-                      {language === "hi" ? "सक्रिय यात्राएँ" : "started"}
-                    </span>
-                  </div>
-                </article>
-              </div>
-            </section>
-
-            {/* Primary Workspace Mode Switcher */}
-            <nav
-              aria-label="Fitness Studio Views"
-              className="mb-7 flex flex-wrap items-center justify-between gap-3 border-b border-stone-800 pb-4"
+        </main>
+      ) : activeLesson ? (
+        /* ================================================================== */
+        /* INTERACTIVE LESSON STUDIO (YOUTUBE + KINDLE/SPEECHIFY + ANATOMY)   */
+        /* ================================================================== */
+        <main data-testid="interactive-lesson-studio" className="mx-auto max-w-7xl px-6 py-7 space-y-7">
+          {/* Clean Back to Search Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200/80 pb-4 dark:border-stone-800/80">
+            <button
+              type="button"
+              data-testid="back-to-search-btn"
+              onClick={() => {
+                setActiveLesson(null);
+                setActiveTab("search");
+              }}
+              className="inline-flex items-center gap-2 text-sm font-medium text-stone-600 transition hover:text-stone-950 dark:text-stone-300 dark:hover:text-white"
             >
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  data-testid="tab-explore-paths"
-                  onClick={() => setActiveTab("explore")}
-                  className={`rounded-full px-5 py-2 text-xs font-bold transition ${
-                    activeTab === "explore"
-                      ? "bg-amber-400 text-stone-950 shadow"
-                      : "border border-stone-800 bg-stone-900 text-stone-300 hover:border-stone-600"
-                  }`}
-                >
-                  {language === "hi"
-                    ? "प्रगति वृक्ष एवं अभ्यास लाइब्रेरी"
-                    : "Progressions & Studio Library"}
-                </button>
+              <span aria-hidden="true">&larr;</span>
+              <span>Back to Search</span>
+            </button>
 
-                <button
-                  type="button"
-                  data-testid="tab-lesson-studio"
-                  onClick={() => {
-                    if (activeLesson) {
-                      setActiveTab("studio");
-                    } else if (overview?.continuePracticing[0]) {
-                      void openLessonStudio(overview.continuePracticing[0].id);
-                    } else if (allLessons[0]) {
-                      void openLessonStudio(allLessons[0].id);
-                    }
-                  }}
-                  className={`rounded-full px-5 py-2 text-xs font-bold transition ${
-                    activeTab === "studio"
-                      ? "bg-teal-400 text-stone-950 shadow"
-                      : "border border-stone-800 bg-stone-900 text-stone-300 hover:border-stone-600"
-                  }`}
-                >
-                  {loadingLesson
-                    ? language === "hi"
-                      ? "लोड हो रहा है..."
-                      : "Opening Studio..."
-                    : language === "hi"
-                      ? "इंटरैक्टिव लेसन स्टूडियो (Kindle + 3D Anatomy)"
-                      : "Interactive Lesson Studio"}
-                </button>
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-900 px-3 py-1 font-medium text-white dark:bg-stone-800">
+                <LevelBarsIcon difficulty={activeLesson.difficulty} className="h-3 w-3" />
+                <span>{formatGloLevel(activeLesson.difficulty)}</span>
+                <span>•</span>
+                <span>{activeLesson.durationMinutes} mins</span>
+              </span>
+              <span
+                className={`rounded-full border px-3 py-1 font-semibold ${masteryPillClasses(
+                  activeLesson.userProgress?.status ?? "NOT_STARTED",
+                )}`}
+              >
+                {masteryLabel(activeLesson.userProgress?.status ?? "NOT_STARTED")}
+              </span>
+            </div>
+          </div>
 
-                {isAdminOrOwner && (
-                  <button
-                    type="button"
-                    data-testid="tab-admin-studio"
-                    onClick={() => setActiveTab("admin")}
-                    className={`rounded-full px-5 py-2 text-xs font-bold transition ${
-                      activeTab === "admin"
-                        ? "bg-indigo-400 text-stone-950 shadow"
-                        : "border border-indigo-500/35 bg-indigo-500/10 text-indigo-200 hover:bg-indigo-500/20"
-                    }`}
-                  >
-                    {language === "hi" ? "✦ एडमिन कंटेंट स्टूडियो" : "✦ Admin Studio"}
-                  </button>
-                )}
-              </div>
-
-              {activeLesson && activeTab !== "studio" && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("studio")}
-                  className="text-xs font-semibold text-amber-300 hover:text-amber-200"
-                >
-                  {language === "hi" ? "वर्तमान आसन पर लौटें: " : "Resume Open Lesson: "}
-                  <span className="underline">
-                    {language === "hi" ? activeLesson.titleHi : activeLesson.titleEn}
-                  </span>{" "}
-                  &rarr;
-                </button>
+          {/* Class Header & Progression Step Bar */}
+          <section className="space-y-4">
+            <div className="max-w-3xl">
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-stone-500 dark:text-stone-400">
+                {activeLesson.style} • {activeLesson.category} • Step {activeLesson.stepOrder}
+              </p>
+              <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-stone-950 sm:text-3xl dark:text-white">
+                {activeLesson.titleEn}
+              </h1>
+              {activeLesson.sanskritOrAltName && (
+                <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+                  {activeLesson.sanskritOrAltName}
+                </p>
               )}
-            </nav>
+              <p className="mt-2 text-sm leading-relaxed text-stone-600 dark:text-stone-300">
+                {activeLesson.subtitleEn}
+              </p>
+            </div>
 
-            {/* ============================================================== */}
-            {/* VIEW 1: EXPLORE PROGRESSIONS & FILTERABLE STUDIO CATALOG       */}
-            {/* ============================================================== */}
-            {activeTab === "explore" && (
-              <div className="space-y-10">
-                {/* Discipline Sub-Module Switcher Cards */}
-                <section aria-label="Discipline Sub-Module Switcher">
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    {(
-                      [
-                        {
-                          key: "ALL" as const,
-                          titleEn: "All Disciplines",
-                          titleHi: "संपूर्ण स्टूडियो",
-                          subEn: "Yoga • Calisthenics • Meditation",
-                          subHi: "योग • कैलिस्थेनिक्स • ध्यान",
-                          count: allLessons.length,
-                        },
-                        {
-                          key: "YOGA" as const,
-                          titleEn: "Yoga",
-                          titleHi: "हठ योग (Yoga)",
-                          subEn: "Primary Poses to Shirshasana",
-                          subHi: "प्राथमिक आसन से शीर्षासन",
-                          count: overview?.disciplineCounts.YOGA ?? 0,
-                        },
-                        {
-                          key: "CALISTHENICS" as const,
-                          titleEn: "Calisthenics",
-                          titleHi: "कैलिस्थेनिक्स",
-                          subEn: "Hollow Body to Handstand",
-                          subHi: "स्कैपुला से हैंडस्टैंड",
-                          count: overview?.disciplineCounts.CALISTHENICS ?? 0,
-                        },
-                        {
-                          key: "MEDITATION" as const,
-                          titleEn: "Meditation",
-                          titleHi: "प्राणायाम एवं ध्यान",
-                          subEn: "Nadi Shodhana & Soham Dhyana",
-                          subHi: "नाड़ी शोधन एवं सोऽहम्",
-                          count: overview?.disciplineCounts.MEDITATION ?? 0,
-                        },
-                      ] as const
-                    ).map((item) => {
-                      const selected = selectedDiscipline === item.key;
-                      return (
-                        <button
-                          key={item.key}
-                          type="button"
-                          data-testid={`discipline-tab-${item.key.toLowerCase()}`}
-                          onClick={() => {
-                            setSelectedDiscipline(item.key);
-                            setSelectedStyle("ALL");
-                            setSelectedCategory("ALL");
-                          }}
-                          className={`flex flex-col justify-between rounded-3xl border p-5 text-left transition ${
-                            selected
-                              ? "border-amber-400 bg-gradient-to-br from-amber-500/20 to-stone-900 shadow-lg"
-                              : "border-stone-800 bg-stone-900/50 hover:border-stone-600"
-                          }`}
-                        >
-                          <div className="flex w-full items-center justify-between">
-                            <span className="font-serif text-lg font-bold text-white">
-                              {language === "hi" ? item.titleHi : item.titleEn}
-                            </span>
-                            <span className="rounded-full border border-stone-700 bg-stone-950 px-2.5 py-0.5 font-mono text-xs text-amber-200">
-                              {item.count}
-                            </span>
-                          </div>
-                          <p className="mt-1.5 text-xs text-stone-400">
-                            {language === "hi" ? item.subHi : item.subEn}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
-
-                {/* Smart Filter Bar */}
-                <section
-                  aria-label="Smart Filter Bar"
-                  className="grid gap-3 rounded-3xl border border-stone-800 bg-stone-900/60 p-4 sm:grid-cols-2 lg:grid-cols-5"
-                >
-                  <div className="lg:col-span-2">
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-                      {language === "hi" ? "आसन या कौशल खोजें" : "Search Pose, Sanskrit or Skill"}
-                    </label>
-                    <input
-                      type="search"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder={
-                        language === "hi"
-                          ? "उदा., शीर्षासन, Dolphin, Handstand, नाड़ी शोधन..."
-                          : "e.g., Shirshasana, Dolphin, Handstand, Pranayama..."
-                      }
-                      className="mt-1 w-full rounded-2xl border border-stone-700 bg-stone-950 px-3.5 py-2 text-xs text-white placeholder-stone-500 focus:border-amber-400 focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-                      {language === "hi" ? "शैली (Style)" : "Style"}
-                    </label>
-                    <select
-                      value={selectedStyle}
-                      onChange={(e) => setSelectedStyle(e.target.value)}
-                      className="mt-1 w-full rounded-2xl border border-stone-700 bg-stone-950 px-3 py-2 text-xs text-white"
+            {activeLesson.pathSteps.length > 1 && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="mr-1 text-xs font-medium text-stone-500 dark:text-stone-400">
+                  Program steps:
+                </span>
+                {activeLesson.pathSteps.map((step) => {
+                  const isCurrent = step.id === activeLesson.id;
+                  return (
+                    <button
+                      key={step.id}
+                      type="button"
+                      onClick={() => {
+                        if (!isCurrent) {
+                          void openLessonStudio(step.id);
+                        }
+                      }}
+                      className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                        isCurrent
+                          ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
+                          : step.masteryStatus === "MASTERED"
+                            ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-800 hover:border-emerald-500 dark:text-emerald-200"
+                            : "border-stone-200 bg-white text-stone-700 hover:border-stone-300 dark:border-stone-800 dark:bg-[#161B24] dark:text-stone-300"
+                      }`}
                     >
-                      <option value="ALL">{language === "hi" ? "सभी शैलियाँ" : "All Styles"}</option>
-                      {availableStyles.map((st) => (
-                        <option key={st} value={st}>
-                          {st}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-                      {language === "hi" ? "स्तर (Difficulty)" : "Difficulty"}
-                    </label>
-                    <select
-                      value={selectedDifficulty}
-                      onChange={(e) =>
-                        setSelectedDifficulty(e.target.value as FitnessDifficulty | "ALL")
-                      }
-                      className="mt-1 w-full rounded-2xl border border-stone-700 bg-stone-950 px-3 py-2 text-xs text-white"
-                    >
-                      <option value="ALL">{language === "hi" ? "सभी स्तर" : "All Levels"}</option>
-                      {FITNESS_DIFFICULTIES.map((diff) => (
-                        <option key={diff} value={diff}>
-                          {diff}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-                      {language === "hi" ? "श्रेणी (Focus)" : "Category / Focus"}
-                    </label>
-                    <select
-                      value={selectedCategory}
-                      onChange={(e) => setSelectedCategory(e.target.value)}
-                      className="mt-1 w-full rounded-2xl border border-stone-700 bg-stone-950 px-3 py-2 text-xs text-white"
-                    >
-                      <option value="ALL">{language === "hi" ? "सभी श्रेणियाँ" : "All Focus Areas"}</option>
-                      {availableCategories.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </section>
-
-                {/* Continue Practicing Shelf */}
-                {overview && overview.continuePracticing.length > 0 && selectedDiscipline === "ALL" && !searchQuery && (
-                  <section aria-label="Continue Practicing">
-                    <div className="mb-3 flex items-center justify-between">
-                      <h2 className="font-serif text-xl font-bold text-white">
-                        {language === "hi" ? "अभ्यास जारी रखें" : "Continue Your Practice"}
-                      </h2>
-                      <span className="text-xs text-stone-400">
-                        {language === "hi"
-                          ? "स्टूडियो खोलने के लिए किसी भी कार्ड पर क्लिक करें"
-                          : "Click any session to open Interactive Studio"}
-                      </span>
-                    </div>
-
-                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                      {overview.continuePracticing.map((item) => {
-                        const status = item.userProgress?.status ?? "NOT_STARTED";
-                        const badge = masteryBadgeMeta(status, language);
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => void openLessonStudio(item.id)}
-                            className="flex flex-col justify-between rounded-3xl border border-stone-800 bg-stone-900/65 p-5 text-left transition hover:border-amber-400/50 hover:bg-stone-900"
-                          >
-                            <div>
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-mono text-[10px] font-bold text-amber-300">
-                                  {item.discipline} • {item.style}
-                                </span>
-                                <span
-                                  className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.classes}`}
-                                >
-                                  {badge.label}
-                                </span>
-                              </div>
-                              <h3 className="mt-2.5 font-serif text-base font-bold text-white">
-                                {language === "hi" ? item.titleHi : item.titleEn}
-                              </h3>
-                              <p className="mt-1 line-clamp-2 text-xs text-stone-400">
-                                {language === "hi" ? item.subtitleHi : item.subtitleEn}
-                              </p>
-                            </div>
-
-                            <div className="mt-4 flex items-center justify-between border-t border-stone-800 pt-3 text-xs">
-                              <span className="font-mono text-stone-400">
-                                {item.durationMinutes} min
-                              </span>
-                              <span className="font-semibold text-amber-300">
-                                {language === "hi" ? "स्टूडियो खोलें →" : "Open Studio →"}
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </section>
-                )}
-
-                {/* Visual Progression Path Trees (Primary Pose -> Intermediate Steps -> Mastery Goal) */}
-                <section aria-label="Visual Progression Path Trees" className="space-y-7">
-                  <div>
-                    <h2 className="font-serif text-2xl font-bold text-white">
-                      {language === "hi"
-                        ? "संरचित प्रगति पथ (प्राथमिक आसन → मध्यवर्ती चरण → लक्ष्य सिद्धि)"
-                        : "Guided Progression Trees (Primary Pose → Intermediate Steps → Mastery)"}
-                    </h2>
-                    <p className="mt-1 text-xs text-stone-400">
-                      {language === "hi"
-                        ? "प्रत्येक चरण अपने पूर्व-आवश्यक आधार आसन से जुड़ा है ताकि चोट-मुक्त और प्रामाणिक प्रगति सुनिश्चित हो।"
-                        : "Each stage links explicitly to its foundational prerequisite pose or skill inside the isolated fitness schema."}
-                    </p>
-                  </div>
-
-                  {filteredPaths.map((path) => (
-                    <article
-                      key={path.id}
-                      data-testid={`progression-path-${path.slug}`}
-                      className="rounded-3xl border border-stone-800 bg-stone-900/50 p-6 shadow-xl"
-                    >
-                      <div className="flex flex-col gap-4 border-b border-stone-800/80 pb-5 lg:flex-row lg:items-center lg:justify-between">
-                        <div className="max-w-3xl">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-full border border-amber-400/35 bg-amber-500/15 px-3 py-0.5 text-[11px] font-bold text-amber-200">
-                              {path.discipline} • {path.style}
-                            </span>
-                            <span
-                              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${difficultyBadgeClasses(
-                                path.difficulty,
-                              )}`}
-                            >
-                              {path.difficulty}
-                            </span>
-                            <span className="font-mono text-xs text-stone-400">
-                              {path.estimatedWeeks}{" "}
-                              {language === "hi" ? "सप्ताह" : "weeks"} • {path.lessonCount}{" "}
-                              {language === "hi" ? "चरण" : "steps"}
-                            </span>
-                          </div>
-                          <h3 className="mt-2 font-serif text-2xl font-bold text-white">
-                            {language === "hi" ? path.titleHi : path.titleEn}
-                          </h3>
-                          <p className="mt-1 text-xs leading-relaxed text-stone-300">
-                            {language === "hi" ? path.descriptionHi : path.descriptionEn}
-                          </p>
-                        </div>
-
-                        {/* Completion Progress Meter */}
-                        <div className="min-w-[210px] rounded-2xl border border-stone-800 bg-stone-950/80 p-4">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="text-stone-400">
-                              {language === "hi" ? "मास्टरी पूर्णता" : "Path Mastery"}
-                            </span>
-                            <span className="font-mono font-bold text-emerald-300">
-                              {path.completionPercent}% ({path.masteredCount}/{path.lessonCount})
-                            </span>
-                          </div>
-                          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-stone-800">
-                            <div
-                              className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all"
-                              style={{ width: `${path.completionPercent}%` }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Ordered Progression Steps */}
-                      <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                        {path.steps.map((step, idx) => {
-                          const status = step.userProgress?.status ?? "NOT_STARTED";
-                          const badge = masteryBadgeMeta(status, language);
-                          const isPrimary = idx === 0;
-                          const isMasteryTarget = idx === path.steps.length - 1 && path.steps.length > 1;
-
-                          return (
-                            <div
-                              key={step.id}
-                              onClick={() => void openLessonStudio(step.id)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" || e.key === " ") {
-                                  e.preventDefault();
-                                  void openLessonStudio(step.id);
-                                }
-                              }}
-                              role="button"
-                              tabIndex={0}
-                              data-testid={`lesson-step-card-${step.slug}`}
-                              className={`group flex cursor-pointer flex-col justify-between rounded-2xl border p-4 transition ${
-                                status === "MASTERED"
-                                  ? "border-emerald-500/35 bg-emerald-950/15 hover:border-emerald-400"
-                                  : isMasteryTarget
-                                    ? "border-amber-400/40 bg-gradient-to-b from-amber-500/10 to-stone-950/90 hover:border-amber-300"
-                                    : "border-stone-800 bg-stone-950/75 hover:border-amber-400/50"
-                              }`}
-                            >
-                              <div>
-                                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                                  <span className="font-mono text-[11px] font-bold text-amber-300">
-                                    {isPrimary
-                                      ? language === "hi"
-                                        ? "चरण 1 • प्राथमिक आसन"
-                                        : "Step 1 • Primary Pose"
-                                      : isMasteryTarget
-                                        ? language === "hi"
-                                          ? `चरण ${step.stepOrder} • लक्ष्य सिद्धि`
-                                          : `Step ${step.stepOrder} • Mastery Goal`
-                                        : language === "hi"
-                                          ? `चरण ${step.stepOrder} • प्रगति`
-                                          : `Step ${step.stepOrder} • Progression`}
-                                  </span>
-                                  <span
-                                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.classes}`}
-                                  >
-                                    {badge.label}
-                                  </span>
-                                </div>
-
-                                <h4 className="mt-2.5 font-serif text-base font-bold text-white group-hover:text-amber-200">
-                                  {language === "hi" ? step.titleHi : step.titleEn}
-                                </h4>
-                                {step.sanskritOrAltName && (
-                                  <p className="mt-0.5 truncate text-[11px] text-amber-200/75">
-                                    {step.sanskritOrAltName}
-                                  </p>
-                                )}
-                                <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-stone-400">
-                                  {language === "hi" ? step.subtitleHi : step.subtitleEn}
-                                </p>
-                              </div>
-
-                              <div className="mt-4 space-y-2 border-t border-stone-800/80 pt-3 text-[11px]">
-                                {step.primaryPrerequisite ? (
-                                  <div className="truncate text-stone-400">
-                                    {language === "hi" ? "आधार: " : "Prereq: "}
-                                    <span className="text-stone-200">
-                                      {language === "hi"
-                                        ? step.primaryPrerequisite.titleHi
-                                        : step.primaryPrerequisite.titleEn}
-                                    </span>
-                                  </div>
-                                ) : (
-                                  <div className="text-teal-300">
-                                    {language === "hi"
-                                      ? "✦ आधारभूत प्रवेश आसन"
-                                      : "✦ Entry Foundation Pose"}
-                                  </div>
-                                )}
-
-                                <div className="flex items-center justify-between text-stone-400">
-                                  <span className="font-mono">
-                                    {step.durationMinutes}m • {step.difficulty}
-                                  </span>
-                                  <span className="font-semibold text-amber-300">
-                                    {language === "hi" ? "अभ्यास करें →" : "Practice →"}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </article>
-                  ))}
-                </section>
-
-                {/* Filtered Studio Lesson Catalog Grid (includes standalone or custom workspace lessons) */}
-                <section aria-label="Filtered Studio Catalog">
-                  <div className="mb-4 flex items-center justify-between">
-                    <h2 className="font-serif text-xl font-bold text-white">
-                      {language === "hi"
-                        ? `संपूर्ण सत्र सूची (${filteredLessons.length})`
-                        : `Filtered Studio Sessions (${filteredLessons.length})`}
-                    </h2>
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {filteredLessons.map((lesson) => {
-                      const status = lesson.userProgress?.status ?? "NOT_STARTED";
-                      const badge = masteryBadgeMeta(status, language);
-                      return (
-                        <article
-                          key={lesson.id}
-                          className="flex flex-col justify-between rounded-3xl border border-stone-800 bg-stone-900/50 p-5 transition hover:border-stone-600"
-                        >
-                          <div>
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-mono text-[11px] text-amber-300">
-                                {lesson.discipline} • {lesson.style} • {lesson.category}
-                              </span>
-                              <span
-                                className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${badge.classes}`}
-                              >
-                                {badge.label}
-                              </span>
-                            </div>
-                            <h3 className="mt-2 font-serif text-lg font-bold text-white">
-                              {language === "hi" ? lesson.titleHi : lesson.titleEn}
-                            </h3>
-                            <p className="mt-1 text-xs leading-relaxed text-stone-400">
-                              {language === "hi" ? lesson.subtitleHi : lesson.subtitleEn}
-                            </p>
-                          </div>
-
-                          <div className="mt-4 flex items-center justify-between border-t border-stone-800 pt-3">
-                            <span className="font-mono text-xs text-stone-400">
-                              {lesson.durationMinutes} min • {lesson.difficulty}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => void openLessonStudio(lesson.id)}
-                              className="rounded-full bg-amber-400 px-4 py-1.5 text-xs font-bold text-stone-950 transition hover:bg-amber-300"
-                            >
-                              {language === "hi" ? "लेसन खोलें" : "Open Studio"}
-                            </button>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                </section>
+                      {step.stepOrder}. {step.titleEn}
+                      {step.masteryStatus === "MASTERED" ? " ✓" : ""}
+                    </button>
+                  );
+                })}
               </div>
             )}
+          </section>
 
-            {/* ============================================================== */}
-            {/* VIEW 2: INTERACTIVE LESSON STUDIO (VIDEO + KINDLE + ANATOMY)   */}
-            {/* ============================================================== */}
-            {activeTab === "studio" && activeLesson && (
-              <div data-testid="interactive-lesson-studio" className="space-y-7">
-                {/* Lesson Header + Ordered Path Ladder */}
-                <section className="rounded-3xl border border-stone-800 bg-stone-900/60 p-6">
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("explore")}
-                        className="text-xs font-semibold text-amber-300 hover:text-amber-200"
-                      >
-                        &larr;{" "}
-                        {language === "hi"
-                          ? "सभी प्रगति वृक्षों पर वापस जाएँ"
-                          : "Back to All Progression Trees"}
-                      </button>
+          {/* Split / Theater Studio Grid: YouTube Player + Kindle/Speechify Reader */}
+          <div className={`grid gap-6 ${theaterMode ? "grid-cols-1" : "lg:grid-cols-12"}`}>
+            <div className={theaterMode ? "col-span-1" : "lg:col-span-6"}>
+              <YoutubeStudioPlayer
+                youtubeVideoId={activeLesson.youtubeVideoId}
+                title={activeLesson.titleEn}
+                sanskritOrAltName={activeLesson.sanskritOrAltName}
+                discipline={activeLesson.discipline}
+                style={activeLesson.style}
+                durationMinutes={activeLesson.durationMinutes}
+                isTheaterMode={theaterMode}
+                onToggleTheaterMode={() => setTheaterMode((v) => !v)}
+                language="en"
+              />
+            </div>
 
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <span className="rounded-full border border-amber-400/35 bg-amber-500/15 px-3 py-0.5 text-xs font-bold text-amber-200">
-                          {activeLesson.discipline} • {activeLesson.style}
-                        </span>
-                        <span
-                          className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${difficultyBadgeClasses(
-                            activeLesson.difficulty,
-                          )}`}
-                        >
-                          {activeLesson.difficulty}
-                        </span>
-                        <span className="rounded-full border border-stone-700 bg-stone-950 px-3 py-0.5 font-mono text-xs text-stone-300">
-                          Step {activeLesson.stepOrder} • {activeLesson.durationMinutes} min
-                        </span>
+            <div className={theaterMode ? "col-span-1" : "lg:col-span-6"}>
+              <KindleSpeechifyReader
+                sectionsEn={activeLesson.readerSectionsEn}
+                sectionsHi={activeLesson.readerSectionsHi}
+                language={readerLanguage}
+                onLanguageChange={(nextLang) => {
+                  setReaderLanguage(nextLang);
+                  void handleProgressUpdate({ nextLanguage: nextLang });
+                }}
+                audioUrlEn={activeLesson.audioUrlEn}
+                audioUrlHi={activeLesson.audioUrlHi}
+                lessonTitleEn={activeLesson.titleEn}
+                lessonTitleHi={activeLesson.titleHi}
+              />
+            </div>
+          </div>
+
+          {/* Lower Studio Grid: 2D/3D Anatomy Map + Progression Chain & Practice Tracker */}
+          <div className="grid gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <AnatomyVisualizer
+                primaryMuscles={activeLesson.targetMusclesPrimary}
+                secondaryMuscles={activeLesson.targetMusclesSecondary}
+                targetOrgans={activeLesson.targetOrgans}
+                anatomyImageUrl={activeLesson.anatomyImageUrl}
+                language="en"
+              />
+            </div>
+
+            <div className="space-y-6 lg:col-span-5">
+              {/* Prerequisite & Next Step Progression Chain */}
+              <section className="rounded-2xl border border-stone-200/90 bg-white p-6 shadow-sm dark:border-stone-800 dark:bg-[#141923]">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                  Progression pathway
+                </h2>
+
+                <div className="mt-4 space-y-3">
+                  {activeLesson.primaryPrerequisite ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void openLessonStudio(activeLesson.primaryPrerequisite!.id)
+                      }
+                      className="w-full rounded-xl border border-stone-200 bg-stone-50/80 p-4 text-left transition hover:border-stone-400 dark:border-stone-800 dark:bg-[#0F131B] dark:hover:border-stone-600"
+                    >
+                      <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
+                        <span>&larr; Prerequisite foundation</span>
+                        <span>{masteryLabel(activeLesson.primaryPrerequisite.masteryStatus)}</span>
                       </div>
-
-                      <h1 className="mt-3 font-serif text-3xl font-bold text-white">
-                        {language === "hi" ? activeLesson.titleHi : activeLesson.titleEn}
-                      </h1>
-                      {activeLesson.sanskritOrAltName && (
-                        <p className="mt-1 text-sm font-medium text-amber-200/90">
-                          {activeLesson.sanskritOrAltName}
-                        </p>
-                      )}
-                      <p className="mt-2 max-w-3xl text-sm leading-relaxed text-stone-300">
-                        {language === "hi" ? activeLesson.subtitleHi : activeLesson.subtitleEn}
-                      </p>
+                      <div className="mt-1 text-sm font-semibold text-stone-900 dark:text-white">
+                        Step {activeLesson.primaryPrerequisite.stepOrder}:{" "}
+                        {activeLesson.primaryPrerequisite.titleEn}
+                      </div>
+                    </button>
+                  ) : (
+                    <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 text-xs text-stone-600 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300">
+                      Entry foundation class for this guided progression.
                     </div>
+                  )}
 
-                    {/* Current User Mastery Pill */}
-                    <div className="rounded-2xl border border-stone-800 bg-stone-950/85 p-4 text-right">
-                      <div className="text-[11px] uppercase tracking-wider text-stone-400">
-                        {language === "hi" ? "आपकी वर्तमान स्थिति" : "Your Mastery Status"}
+                  {activeLesson.nextProgressionStep ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void openLessonStudio(activeLesson.nextProgressionStep!.id)
+                      }
+                      className="w-full rounded-xl border border-stone-200 bg-stone-50/80 p-4 text-left transition hover:border-stone-400 dark:border-stone-800 dark:bg-[#0F131B] dark:hover:border-stone-600"
+                    >
+                      <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
+                        <span>Next progression step &rarr;</span>
+                        <span>{activeLesson.nextProgressionStep.durationMinutes} mins</span>
                       </div>
-                      <div className="mt-1.5">
-                        <span
-                          className={`inline-block rounded-full border px-3.5 py-1 text-xs font-bold ${
-                            masteryBadgeMeta(
-                              activeLesson.userProgress?.status ?? "NOT_STARTED",
-                              language,
-                            ).classes
-                          }`}
+                      <div className="mt-1 text-sm font-semibold text-stone-900 dark:text-white">
+                        Step {activeLesson.nextProgressionStep.stepOrder}:{" "}
+                        {activeLesson.nextProgressionStep.titleEn}
+                      </div>
+                    </button>
+                  ) : (
+                    <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 text-xs text-stone-600 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300">
+                      Target mastery class of this guided program.
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* Practice Logger & Mastery Status */}
+              <section
+                data-testid="mastery-practice-tracker"
+                className="rounded-2xl border border-stone-200/90 bg-white p-6 shadow-sm dark:border-stone-800 dark:bg-[#141923]"
+              >
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                    Practice log &amp; mastery
+                  </h2>
+                  <span className="text-xs text-stone-500 dark:text-stone-400">
+                    {activeLesson.userProgress?.practiceCount ?? 0} sessions •{" "}
+                    {activeLesson.userProgress?.totalPracticeMinutes ?? 0} mins
+                  </span>
+                </div>
+
+                {progressNotice && (
+                  <div className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-50 px-3.5 py-2 text-xs text-emerald-800 dark:bg-emerald-950/35 dark:text-emerald-200">
+                    {progressNotice}
+                  </div>
+                )}
+
+                <div className="mt-4 grid grid-cols-3 gap-2">
+                  {(["NOT_STARTED", "IN_PROGRESS", "MASTERED"] as const).map((st) => {
+                    const current =
+                      (activeLesson.userProgress?.status ?? "NOT_STARTED") === st;
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        disabled={savingProgress}
+                        data-testid={`mastery-btn-${st.toLowerCase()}`}
+                        onClick={() => void handleProgressUpdate({ status: st })}
+                        className={`rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
+                          current
+                            ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
+                            : "border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300"
+                        }`}
+                      >
+                        {masteryLabel(st)}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-4 flex items-end gap-2">
+                  <div className="w-24">
+                    <label className="block text-[11px] text-stone-500 dark:text-stone-400">
+                      Minutes
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={600}
+                      value={logMinutes}
+                      onChange={(e) => setLogMinutes(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900 focus:border-stone-400 focus:outline-none dark:border-stone-800 dark:bg-[#0F131B] dark:text-white"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={savingProgress}
+                    data-testid="log-practice-session-btn"
+                    onClick={() =>
+                      void handleProgressUpdate({
+                        status:
+                          activeLesson.userProgress?.status === "MASTERED"
+                            ? "MASTERED"
+                            : "IN_PROGRESS",
+                        incrementPractice: true,
+                        practiceMinutes: Math.max(1, Number(logMinutes) || 15),
+                        saveNotes: true,
+                      })
+                    }
+                    className="flex-1 rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-stone-800 disabled:opacity-50 dark:bg-white dark:text-stone-950 dark:hover:bg-stone-200"
+                  >
+                    Log practice session
+                  </button>
+                </div>
+
+                <div className="mt-4">
+                  <label className="block text-xs font-medium text-stone-600 dark:text-stone-300">
+                    Practice notes
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={journalNotes}
+                    onChange={(e) => setJournalNotes(e.target.value)}
+                    placeholder="Record alignment cues, breath steadiness, or hold observations…"
+                    className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-xs text-stone-900 placeholder-stone-400 focus:border-stone-400 focus:outline-none dark:border-stone-800 dark:bg-[#0F131B] dark:text-white dark:placeholder-stone-500"
+                  />
+                  <button
+                    type="button"
+                    disabled={savingProgress}
+                    onClick={() => void handleProgressUpdate({ saveNotes: true })}
+                    className="mt-2 rounded-full border border-stone-200 px-4 py-1.5 text-xs font-medium text-stone-700 transition hover:border-stone-400 disabled:opacity-50 dark:border-stone-700 dark:text-stone-200 dark:hover:border-stone-500"
+                  >
+                    Save notes
+                  </button>
+                </div>
+              </section>
+            </div>
+          </div>
+        </main>
+      ) : (
+        /* ================================================================== */
+        /* TABBED GLO VIEWS: SEARCH | TODAY | PRACTICE | STUDIO ADMIN         */
+        /* ================================================================== */
+        <>
+          {/* ---------------- VIEW: SEARCH (DEFAULT ACTIVE) ---------------- */}
+          {activeTab === "search" && (
+            <div>
+              <GloSearchHero
+                filters={filters}
+                onChange={setFilters}
+                availableStyles={availableStyles}
+                availableCategories={availableCategories}
+              />
+
+              <main className="mx-auto max-w-7xl space-y-16 px-6 py-10">
+                {/* 1. Thumbnail-First 3-Column Class Grid ("Just added" / Filtered) */}
+                <section aria-label="Studio classes">
+                  <div className="mb-6 flex items-baseline justify-between gap-4">
+                    <h1 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
+                      {hasActiveGloFilters(filters) ? "Classes" : "Just added"}
+                    </h1>
+
+                    <div className="flex items-center gap-3 text-xs text-stone-500 dark:text-stone-400">
+                      <span>
+                        {filteredLessons.length}{" "}
+                        {filteredLessons.length === 1 ? "class" : "classes"}
+                      </span>
+                      {hasActiveGloFilters(filters) && (
+                        <button
+                          type="button"
+                          onClick={() => setFilters(INITIAL_GLO_FILTER_STATE)}
+                          className="font-medium text-stone-900 underline underline-offset-4 dark:text-white"
                         >
-                          {
-                            masteryBadgeMeta(
-                              activeLesson.userProgress?.status ?? "NOT_STARTED",
-                              language,
-                            ).label
-                          }
-                        </span>
-                      </div>
-                      <div className="mt-2 font-mono text-[11px] text-stone-400">
-                        {activeLesson.userProgress?.practiceCount ?? 0}{" "}
-                        {language === "hi" ? "सत्र" : "sessions"} •{" "}
-                        {activeLesson.userProgress?.totalPracticeMinutes ?? 0}{" "}
-                        {language === "hi" ? "मिनट" : "min"}
-                      </div>
+                          Clear all
+                        </button>
+                      )}
                     </div>
                   </div>
 
-                  {/* Interactive Path Step Ladder */}
-                  {activeLesson.pathSteps.length > 1 && (
-                    <div className="mt-5 border-t border-stone-800 pt-4">
-                      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-                        {language === "hi" ? "पथ के क्रमिक चरण: " : "Progression Journey: "}
-                        <span className="text-stone-200">
-                          {language === "hi"
-                            ? activeLesson.pathTitleHi
-                            : activeLesson.pathTitleEn}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {activeLesson.pathSteps.map((step) => {
-                          const isCurrent = step.id === activeLesson.id;
-                          return (
-                            <button
-                              key={step.id}
-                              type="button"
-                              onClick={() => {
-                                if (!isCurrent) {
-                                  void openLessonStudio(step.id);
-                                }
-                              }}
-                              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                                isCurrent
-                                  ? "border-amber-400 bg-amber-400 text-stone-950 shadow"
-                                  : step.masteryStatus === "MASTERED"
-                                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200 hover:border-emerald-400"
-                                    : "border-stone-700 bg-stone-950 text-stone-300 hover:border-stone-500"
-                              }`}
-                            >
-                              {step.stepOrder}.{" "}
-                              {language === "hi" ? step.titleHi : step.titleEn}
-                              {step.masteryStatus === "MASTERED" ? " ✓" : ""}
-                            </button>
-                          );
-                        })}
-                      </div>
+                  {filteredLessons.length > 0 ? (
+                    <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+                      {filteredLessons.map((lesson, idx) => (
+                        <GloClassCard
+                          key={lesson.id}
+                          lesson={lesson}
+                          preferNewBadge={!hasActiveGloFilters(filters) && idx < 2}
+                          onOpenLesson={(id) => void openLessonStudio(id)}
+                          onQuickStatusChange={(id, st) => void handleQuickCardStatusChange(id, st)}
+                          onOpenProgram={(pathId) => setDrawerProgramId(pathId)}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-stone-200/80 bg-white p-12 text-center dark:border-stone-800 dark:bg-[#141923]">
+                      <p className="text-sm font-medium text-stone-800 dark:text-stone-200">
+                        No classes matched your current search or filters.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setFilters(INITIAL_GLO_FILTER_STATE)}
+                        className="mt-4 rounded-full bg-stone-900 px-5 py-2 text-xs font-semibold text-white transition hover:bg-stone-800 dark:bg-white dark:text-stone-950"
+                      >
+                        Reset filters
+                      </button>
                     </div>
                   )}
                 </section>
 
-                {/* Studio Split / Theater Grid: Clean YouTube IFrame + Kindle/Speechify Reader */}
-                <div
-                  className={`grid gap-6 ${
-                    theaterMode ? "grid-cols-1" : "lg:grid-cols-12"
-                  }`}
-                >
-                  <div className={theaterMode ? "col-span-1" : "lg:col-span-6"}>
-                    <YoutubeStudioPlayer
-                      youtubeVideoId={activeLesson.youtubeVideoId}
-                      title={language === "hi" ? activeLesson.titleHi : activeLesson.titleEn}
-                      sanskritOrAltName={activeLesson.sanskritOrAltName}
-                      discipline={activeLesson.discipline}
-                      style={activeLesson.style}
-                      durationMinutes={activeLesson.durationMinutes}
-                      isTheaterMode={theaterMode}
-                      onToggleTheaterMode={() => setTheaterMode((v) => !v)}
-                      language={language}
-                    />
-                  </div>
-
-                  <div className={theaterMode ? "col-span-1" : "lg:col-span-6"}>
-                    <KindleSpeechifyReader
-                      sectionsEn={activeLesson.readerSectionsEn}
-                      sectionsHi={activeLesson.readerSectionsHi}
-                      language={language}
-                      onLanguageChange={(nextLang) => {
-                        setLanguage(nextLang);
-                        void handleProgressUpdate({ nextLanguage: nextLang });
-                      }}
-                      audioUrlEn={activeLesson.audioUrlEn}
-                      audioUrlHi={activeLesson.audioUrlHi}
-                      lessonTitleEn={activeLesson.titleEn}
-                      lessonTitleHi={activeLesson.titleHi}
-                    />
-                  </div>
-                </div>
-
-                {/* Lower Studio Grid: 2D/3D Anatomy Visualizer + Prerequisite Chain & Mastery Logger */}
-                <div className="grid gap-6 lg:grid-cols-12">
-                  <div className="lg:col-span-7">
-                    <AnatomyVisualizer
-                      primaryMuscles={activeLesson.targetMusclesPrimary}
-                      secondaryMuscles={activeLesson.targetMusclesSecondary}
-                      targetOrgans={activeLesson.targetOrgans}
-                      anatomyImageUrl={activeLesson.anatomyImageUrl}
-                      language={language}
-                    />
-                  </div>
-
-                  <div className="space-y-6 lg:col-span-5">
-                    {/* Prerequisite & Next Progression Navigation Cards */}
-                    <section className="rounded-3xl border border-stone-800 bg-stone-900/60 p-6">
-                      <h3 className="text-xs font-bold uppercase tracking-widest text-amber-300">
-                        {language === "hi"
-                          ? "आसन प्रगति श्रृंखला (Progression Chain)"
-                          : "Prerequisite & Next Step Chain"}
-                      </h3>
-
-                      <div className="mt-4 space-y-3">
-                        {activeLesson.primaryPrerequisite ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void openLessonStudio(activeLesson.primaryPrerequisite!.id)
-                            }
-                            className="w-full rounded-2xl border border-stone-800 bg-stone-950/80 p-4 text-left transition hover:border-amber-400/50"
-                          >
-                            <div className="flex items-center justify-between text-[11px]">
-                              <span className="font-semibold text-stone-400">
-                                &larr;{" "}
-                                {language === "hi"
-                                  ? "आधारभूत पूर्व-आवश्यक आसन"
-                                  : "Primary Prerequisite Pose"}
-                              </span>
-                              <span
-                                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                                  masteryBadgeMeta(
-                                    activeLesson.primaryPrerequisite.masteryStatus,
-                                    language,
-                                  ).classes
-                                }`}
-                              >
-                                {
-                                  masteryBadgeMeta(
-                                    activeLesson.primaryPrerequisite.masteryStatus,
-                                    language,
-                                  ).label
-                                }
-                              </span>
-                            </div>
-                            <div className="mt-1 font-serif text-sm font-bold text-white">
-                              Step {activeLesson.primaryPrerequisite.stepOrder}:{" "}
-                              {language === "hi"
-                                ? activeLesson.primaryPrerequisite.titleHi
-                                : activeLesson.primaryPrerequisite.titleEn}
-                            </div>
-                          </button>
-                        ) : (
-                          <div className="rounded-2xl border border-emerald-500/25 bg-emerald-950/20 p-4 text-xs text-emerald-200">
-                            {language === "hi"
-                              ? "✦ यह इस यात्रा का प्राथमिक आधार आसन (Primary Foundation Pose) है।"
-                              : "✦ This is the Primary Foundation Pose for this progression."}
-                          </div>
-                        )}
-
-                        {activeLesson.nextProgressionStep ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void openLessonStudio(activeLesson.nextProgressionStep!.id)
-                            }
-                            className="w-full rounded-2xl border border-teal-500/30 bg-teal-950/20 p-4 text-left transition hover:border-teal-400"
-                          >
-                            <div className="flex items-center justify-between text-[11px]">
-                              <span className="font-semibold text-teal-300">
-                                {language === "hi"
-                                  ? "अगला प्रगति चरण"
-                                  : "Next Progression Step"}{" "}
-                                &rarr;
-                              </span>
-                              <span className="font-mono text-stone-400">
-                                {activeLesson.nextProgressionStep.durationMinutes} min
-                              </span>
-                            </div>
-                            <div className="mt-1 font-serif text-sm font-bold text-white">
-                              Step {activeLesson.nextProgressionStep.stepOrder}:{" "}
-                              {language === "hi"
-                                ? activeLesson.nextProgressionStep.titleHi
-                                : activeLesson.nextProgressionStep.titleEn}
-                            </div>
-                          </button>
-                        ) : (
-                          <div className="rounded-2xl border border-amber-500/30 bg-amber-950/20 p-4 text-xs text-amber-200">
-                            {language === "hi"
-                              ? "★ यह इस प्रगति पथ का शिखर लक्ष्य सिद्धि आसन (Target Mastery Pose) है।"
-                              : "★ This is the Target Mastery Pose of this progression path."}
-                          </div>
-                        )}
+                {/* 2. Visual "Guided programs" Row (Glo's "New programs" Layout) */}
+                {filteredPaths.length > 0 && (
+                  <section aria-label="Guided programs">
+                    <div className="mb-6 flex items-baseline justify-between gap-4">
+                      <div>
+                        <h2 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
+                          Guided programs
+                        </h2>
+                        <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                          Step-by-step progressions from foundational alignment to inversion and stillness mastery
+                        </p>
                       </div>
-                    </section>
+                      <span className="text-xs text-stone-500 dark:text-stone-400">
+                        {filteredPaths.length}{" "}
+                        {filteredPaths.length === 1 ? "program" : "programs"}
+                      </span>
+                    </div>
 
-                    {/* Practice Logger, Mastery Status & Personal Practice Journal */}
-                    <section
-                      data-testid="mastery-practice-tracker"
-                      className="rounded-3xl border border-stone-800 bg-stone-900/60 p-6"
-                    >
-                      <h3 className="text-xs font-bold uppercase tracking-widest text-teal-300">
-                        {language === "hi"
-                          ? "अभ्यास सत्र एवं मास्टरी ट्रैकर"
-                          : "Practice Session & Mastery Tracker"}
-                      </h3>
-
-                      {progressNotice && (
-                        <div className="mt-3 rounded-xl border border-emerald-500/35 bg-emerald-950/35 px-3.5 py-2 text-xs text-emerald-200">
-                          {progressNotice}
-                        </div>
-                      )}
-
-                      {/* Mastery Status Selector */}
-                      <div className="mt-4">
-                        <span className="block text-xs font-medium text-stone-300">
-                          {language === "hi" ? "मास्टरी स्तर चुनें:" : "Update Mastery Stage:"}
-                        </span>
-                        <div className="mt-2 grid grid-cols-3 gap-2">
-                          {(["NOT_STARTED", "IN_PROGRESS", "MASTERED"] as const).map((st) => {
-                            const current =
-                              (activeLesson.userProgress?.status ?? "NOT_STARTED") === st;
-                            return (
-                              <button
-                                key={st}
-                                type="button"
-                                disabled={savingProgress}
-                                data-testid={`mastery-btn-${st.toLowerCase()}`}
-                                onClick={() => void handleProgressUpdate({ status: st })}
-                                className={`rounded-xl border px-2.5 py-2 text-[11px] font-bold transition ${
-                                  current
-                                    ? "border-amber-400 bg-amber-400 text-stone-950"
-                                    : "border-stone-700 bg-stone-950 text-stone-300 hover:border-stone-500"
-                                }`}
-                              >
-                                {masteryBadgeMeta(st, language).label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* One-Click Log Practice Session */}
-                      <div className="mt-5 flex items-end gap-2">
-                        <div className="w-28">
-                          <label className="block text-[11px] text-stone-400">
-                            {language === "hi" ? "अभ्यास मिनट" : "Minutes"}
-                          </label>
-                          <input
-                            type="number"
-                            min={1}
-                            max={600}
-                            value={logMinutes}
-                            onChange={(e) => setLogMinutes(e.target.value)}
-                            className="mt-1 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 py-2 text-xs text-white"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          disabled={savingProgress}
-                          data-testid="log-practice-session-btn"
-                          onClick={() =>
-                            void handleProgressUpdate({
-                              status:
-                                activeLesson.userProgress?.status === "MASTERED"
-                                  ? "MASTERED"
-                                  : "IN_PROGRESS",
-                              incrementPractice: true,
-                              practiceMinutes: Math.max(1, Number(logMinutes) || 15),
-                              saveNotes: true,
-                            })
-                          }
-                          className="flex-1 rounded-xl bg-teal-400 px-4 py-2 text-xs font-bold text-stone-950 shadow transition hover:bg-teal-300 disabled:opacity-50"
-                        >
-                          {language === "hi"
-                            ? "+ अभ्यास सत्र दर्ज करें"
-                            : "+ Log Practice Session"}
-                        </button>
-                      </div>
-
-                      {/* Personal Practice Notes */}
-                      <div className="mt-5">
-                        <label className="block text-xs font-medium text-stone-300">
-                          {language === "hi"
-                            ? "व्यक्तिगत साधना नोट्स (श्वास, संरेखण अनुभव)"
-                            : "Personal Practice Journal Notes"}
-                        </label>
-                        <textarea
-                          rows={3}
-                          value={journalNotes}
-                          onChange={(e) => setJournalNotes(e.target.value)}
-                          placeholder={
-                            language === "hi"
-                              ? "आज के अभ्यास में कंधों की स्थिरता और श्वास का अनुभव लिखें..."
-                              : "Record alignment breakthroughs, hold duration, or breath observations..."
-                          }
-                          className="mt-1.5 w-full rounded-2xl border border-stone-700 bg-stone-950 px-3.5 py-2.5 text-xs text-white placeholder-stone-500 focus:border-amber-400 focus:outline-none"
+                    <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+                      {filteredPaths.map((path) => (
+                        <GloProgramCard
+                          key={path.id}
+                          path={path}
+                          onSelectProgram={(selected) => setDrawerProgramId(selected.id)}
                         />
-                        <button
-                          type="button"
-                          disabled={savingProgress}
-                          onClick={() => void handleProgressUpdate({ saveNotes: true })}
-                          className="mt-2 rounded-full border border-stone-700 bg-stone-950 px-4 py-1.5 text-xs font-semibold text-stone-200 transition hover:border-amber-400/50 hover:text-amber-200 disabled:opacity-50"
-                        >
-                          {language === "hi" ? "नोट्स सहेजें" : "Save Notes"}
-                        </button>
-                      </div>
-                    </section>
+                      ))}
+                    </div>
+                  </section>
+                )}
+              </main>
+            </div>
+          )}
+
+          {/* ---------------- VIEW: TODAY ---------------- */}
+          {activeTab === "today" && (
+            <main className="mx-auto max-w-7xl space-y-12 px-6 py-10">
+              {/* Compact Daily Greeting & Practice Strip */}
+              <section className="flex flex-col justify-between gap-6 border-b border-stone-200/80 pb-8 lg:flex-row lg:items-end dark:border-stone-800/80">
+                <div>
+                  <p className="text-xs font-medium uppercase tracking-[0.16em] text-stone-500 dark:text-stone-400">
+                    Today
+                  </p>
+                  <h1 className="mt-1 text-2xl font-semibold tracking-tight text-stone-950 sm:text-3xl dark:text-white">
+                    {getTimeOfDayGreeting()}, {firstName}
+                  </h1>
+                  <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+                    Pick up right where you left off in your practice.
+                  </p>
+                </div>
+
+                {/* Compact Streak & Minutes Strip */}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="rounded-2xl border border-stone-200/90 bg-white px-4 py-3 dark:border-stone-800 dark:bg-[#141923]">
+                    <span className="text-[11px] text-stone-500 dark:text-stone-400">Streak</span>
+                    <p className="mt-0.5 text-lg font-semibold text-stone-950 dark:text-white">
+                      {overview?.metrics.currentStreakDays ?? 0}d
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-stone-200/90 bg-white px-4 py-3 dark:border-stone-800 dark:bg-[#141923]">
+                    <span className="text-[11px] text-stone-500 dark:text-stone-400">Minutes</span>
+                    <p className="mt-0.5 text-lg font-semibold text-stone-950 dark:text-white">
+                      {overview?.metrics.totalPracticeMinutes ?? 0}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-stone-200/90 bg-white px-4 py-3 dark:border-stone-800 dark:bg-[#141923]">
+                    <span className="text-[11px] text-stone-500 dark:text-stone-400">Sessions</span>
+                    <p className="mt-0.5 text-lg font-semibold text-stone-950 dark:text-white">
+                      {overview?.metrics.totalPracticeSessions ?? 0}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-stone-200/90 bg-white px-4 py-3 dark:border-stone-800 dark:bg-[#141923]">
+                    <span className="text-[11px] text-stone-500 dark:text-stone-400">Mastered</span>
+                    <p className="mt-0.5 text-lg font-semibold text-stone-950 dark:text-white">
+                      {overview?.metrics.masteredCount ?? 0}/
+                      {overview?.metrics.totalLessonsCount ?? 0}
+                    </p>
                   </div>
                 </div>
-              </div>
-            )}
+              </section>
 
-            {/* ============================================================== */}
-            {/* VIEW 3: ADMIN CONTENT STUDIO (`OWNER` / `ADMIN` ONLY)          */}
-            {/* ============================================================== */}
-            {activeTab === "admin" && isAdminOrOwner && (
+              {/* Continue Practice Row */}
+              <section aria-label="Continue Practice">
+                <div className="mb-6 flex items-baseline justify-between">
+                  <h2 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
+                    Continue Practice
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("search")}
+                    className="text-xs font-medium text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white"
+                  >
+                    Browse all classes &rarr;
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+                  {(overview?.continuePracticing.length
+                    ? overview.continuePracticing
+                    : allLessons.slice(0, 3)
+                  ).map((lesson) => (
+                    <GloClassCard
+                      key={lesson.id}
+                      lesson={lesson}
+                      onOpenLesson={(id) => void openLessonStudio(id)}
+                      onQuickStatusChange={(id, st) => void handleQuickCardStatusChange(id, st)}
+                      onOpenProgram={(pathId) => setDrawerProgramId(pathId)}
+                    />
+                  ))}
+                </div>
+              </section>
+
+              {/* Guided Programs Row */}
+              {(overview?.paths.length ?? 0) > 0 && (
+                <section aria-label="Your guided programs">
+                  <div className="mb-6 flex items-baseline justify-between">
+                    <h2 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
+                      Guided programs
+                    </h2>
+                  </div>
+                  <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+                    {(overview?.paths ?? []).map((path) => (
+                      <GloProgramCard
+                        key={path.id}
+                        path={path}
+                        onSelectProgram={(selected) => setDrawerProgramId(selected.id)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+            </main>
+          )}
+
+          {/* ---------------- VIEW: PRACTICE ---------------- */}
+          {activeTab === "practice" && (
+            <main className="mx-auto max-w-7xl space-y-12 px-6 py-10">
+              <section className="flex flex-col justify-between gap-4 border-b border-stone-200/80 pb-6 sm:flex-row sm:items-end dark:border-stone-800/80">
+                <div>
+                  <h1 className="text-2xl font-semibold tracking-tight text-stone-950 dark:text-white">
+                    My Practice
+                  </h1>
+                  <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+                    Active guided progressions, in-progress classes, and mastered skills.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      { key: "all" as const, label: "All" },
+                      {
+                        key: "programs" as const,
+                        label: `Programs (${overview?.paths.length ?? 0})`,
+                      },
+                      {
+                        key: "in_progress" as const,
+                        label: `In Progress (${inProgressLessons.length})`,
+                      },
+                      {
+                        key: "mastered" as const,
+                        label: `Mastered (${masteredLessons.length})`,
+                      },
+                    ] as const
+                  ).map((pill) => (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      onClick={() => setPracticeFilter(pill.key)}
+                      className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+                        practiceFilter === pill.key
+                          ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
+                          : "border-stone-200 bg-white text-stone-700 hover:border-stone-300 dark:border-stone-800 dark:bg-[#161B24] dark:text-stone-300"
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              {(practiceFilter === "all" || practiceFilter === "programs") && (
+                <section aria-label="Guided progression paths">
+                  <h2 className="mb-5 text-lg font-semibold text-stone-950 dark:text-white">
+                    Guided Progression Paths
+                  </h2>
+                  <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+                    {(overview?.paths ?? []).map((path) => (
+                      <GloProgramCard
+                        key={path.id}
+                        path={path}
+                        onSelectProgram={(selected) => setDrawerProgramId(selected.id)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {(practiceFilter === "all" || practiceFilter === "in_progress") && (
+                <section aria-label="In-progress classes">
+                  <h2 className="mb-5 text-lg font-semibold text-stone-950 dark:text-white">
+                    In Progress ({inProgressLessons.length})
+                  </h2>
+                  {inProgressLessons.length > 0 ? (
+                    <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+                      {inProgressLessons.map((lesson) => (
+                        <GloClassCard
+                          key={lesson.id}
+                          lesson={lesson}
+                          onOpenLesson={(id) => void openLessonStudio(id)}
+                          onQuickStatusChange={(id, st) => void handleQuickCardStatusChange(id, st)}
+                          onOpenProgram={(pathId) => setDrawerProgramId(pathId)}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-stone-200/80 bg-white p-8 text-sm text-stone-500 dark:border-stone-800 dark:bg-[#141923] dark:text-stone-400">
+                      No classes marked In Progress yet. Open any class from{" "}
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("search")}
+                        className="font-medium text-stone-900 underline dark:text-white"
+                      >
+                        Search
+                      </button>{" "}
+                      to begin logging sessions.
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {(practiceFilter === "all" || practiceFilter === "mastered") && (
+                <section aria-label="Mastered skills">
+                  <h2 className="mb-5 text-lg font-semibold text-stone-950 dark:text-white">
+                    Mastered Skills ({masteredLessons.length})
+                  </h2>
+                  {masteredLessons.length > 0 ? (
+                    <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+                      {masteredLessons.map((lesson) => (
+                        <GloClassCard
+                          key={lesson.id}
+                          lesson={lesson}
+                          onOpenLesson={(id) => void openLessonStudio(id)}
+                          onQuickStatusChange={(id, st) => void handleQuickCardStatusChange(id, st)}
+                          onOpenProgram={(pathId) => setDrawerProgramId(pathId)}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-stone-200/80 bg-white p-8 text-sm text-stone-500 dark:border-stone-800 dark:bg-[#141923] dark:text-stone-400">
+                      Poses and skills you master will appear here.
+                    </div>
+                  )}
+                </section>
+              )}
+            </main>
+          )}
+
+          {/* ---------------- VIEW: STUDIO ADMIN (OWNER / ADMIN ONLY) ---------------- */}
+          {activeTab === "admin" && isAdminOrOwner && (
+            <main className="mx-auto max-w-7xl px-6 py-10">
               <AdminContentStudio
                 paths={overview?.paths ?? []}
                 lessons={allLessons}
-                language={language}
+                language="en"
                 onCatalogMutated={async (openedLesson) => {
                   await loadStudioCatalog();
                   if (openedLesson) {
                     setActiveLesson(openedLesson);
-                    setActiveTab("studio");
                   }
                 }}
               />
-            )}
-          </>
-        )}
-      </main>
+            </main>
+          )}
+        </>
+      )}
+
+      {/* Step-by-Step Guided Program Drawer */}
+      <GloProgramDrawer
+        path={activeDrawerProgram}
+        onClose={() => setDrawerProgramId(null)}
+        onOpenLesson={(lessonId) => void openLessonStudio(lessonId)}
+      />
     </div>
   );
 }

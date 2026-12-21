@@ -2,10 +2,79 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: dark;
-}
+@layer base {
+  :root {
+    color-scheme: light;
 
-body {
-  @apply bg-slate-950 text-slate-100 antialiased;
+    /* Calm studio ivory / crisp white surfaces */
+    --bg-canvas: #f8fafc;
+    --bg-canvas-rgb: 248 250 252;
+    --bg-studio-canvas: #faf8f5;
+    --bg-studio-canvas-rgb: 250 248 245;
+    --bg-surface: #ffffff;
+    --bg-surface-rgb: 255 255 255;
+    --bg-surface-elevated: #ffffff;
+    --bg-surface-elevated-rgb: 255 255 255;
+    --bg-surface-muted: #f1f5f9;
+    --bg-surface-muted-rgb: 241 245 249;
+
+    /* Crisp slate typography */
+    --text-primary: #0f172a;
+    --text-primary-rgb: 15 23 42;
+    --text-secondary: #334155;
+    --text-secondary-rgb: 51 65 85;
+    --text-muted: #64748b;
+    --text-muted-rgb: 100 116 139;
+
+    /* Subtle studio borders & focus tokens */
+    --border-subtle: #e2e8f0;
+    --border-subtle-rgb: 226 232 240;
+    --border-strong: #cbd5e1;
+    --border-strong-rgb: 203 213 225;
+    --accent-primary: #0284c7;
+    --ring-focus: #0ea5e9;
+  }
+
+  .dark {
+    color-scheme: dark;
+
+    /* Deep obsidian / slate surfaces */
+    --bg-canvas: #020617;
+    --bg-canvas-rgb: 2 6 23;
+    --bg-studio-canvas: #0c0f14;
+    --bg-studio-canvas-rgb: 12 15 20;
+    --bg-surface: #0f172a;
+    --bg-surface-rgb: 15 23 42;
+    --bg-surface-elevated: #1e293b;
+    --bg-surface-elevated-rgb: 30 41 59;
+    --bg-surface-muted: #090d16;
+    --bg-surface-muted-rgb: 9 13 22;
+
+    /* Soft high-legibility dark-mode text */
+    --text-primary: #f8fafc;
+    --text-primary-rgb: 248 250 252;
+    --text-secondary: #cbd5e1;
+    --text-secondary-rgb: 203 213 225;
+    --text-muted: #94a3b8;
+    --text-muted-rgb: 148 163 184;
+
+    /* Muted obsidian borders & focus tokens */
+    --border-subtle: #1e293b;
+    --border-subtle-rgb: 30 41 59;
+    --border-strong: #334155;
+    --border-strong-rgb: 51 65 85;
+    --accent-primary: #38bdf8;
+    --ring-focus: #38bdf8;
+  }
+
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    @apply antialiased selection:bg-sky-500/20;
+  }
 }

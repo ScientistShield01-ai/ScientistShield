@@ -2,12 +2,30 @@
 
 import type {
   FitnessLanguage,
+  FitnessLessonCard,
   FitnessLessonDetail,
+  FitnessPathSummary,
   FitnessPublicShowcaseResponse,
+  FitnessReaderSection,
 } from "@repo/contracts";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { AnatomyVisualizer } from "./anatomy-visualizer";
+import {
+  filterGloLessons,
+  filterGloPaths,
+  formatGloLevel,
+  GloBrandMark,
+  GloClassCard,
+  type GloFilterState,
+  GloProgramCard,
+  GloProgramDrawer,
+  GloSearchHero,
+  hasActiveGloFilters,
+  INITIAL_GLO_FILTER_STATE,
+  LevelBarsIcon,
+} from "./glo-studio-primitives";
 import { KindleSpeechifyReader } from "./kindle-speechify-reader";
 import { YoutubeStudioPlayer } from "./youtube-studio-player";
 
@@ -15,408 +33,538 @@ interface PublicFitnessShowcaseProps {
   showcase: FitnessPublicShowcaseResponse | null;
 }
 
+type PublicNavTab = "today" | "search" | "practice";
+
+function buildPreviewSectionsFromCard(lesson: FitnessLessonCard): {
+  en: FitnessReaderSection[];
+  hi: FitnessReaderSection[];
+} {
+  return {
+    en: [
+      {
+        heading: "1. Class Overview & Studio Focus",
+        body: `${lesson.subtitleEn} This ${lesson.durationMinutes}-minute ${lesson.style} session guides you through Step ${lesson.stepOrder} with mindful breath coordination and joint-safe structural alignment.`,
+        cues: [
+          "Move with steady nasal breathing rather than momentum.",
+          "Sign in to the Member Studio to unlock the complete multi-chapter study guide and log practice sessions.",
+        ],
+      },
+    ],
+    hi: [
+      {
+        heading: "1. सत्र परिचय एवं अभ्यास उद्देश्य",
+        body: `${lesson.subtitleHi} यह ${lesson.durationMinutes} मिनट का ${lesson.style} अभ्यास शांत श्वसन समन्वय और सुरक्षित शारीरिक संरेखण के साथ चरण ${lesson.stepOrder} का मार्गदर्शन करता है।`,
+        cues: [
+          "झटके के बजाय शांत और संतुलित श्वास के साथ अभ्यास करें।",
+          "संपूर्ण अध्याय और व्यक्तिगत अभ्यास प्रगति सहेजने के लिए स्टूडियो में साइन इन करें।",
+        ],
+      },
+    ],
+  };
+}
+
 export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) {
-  const [language, setLanguage] = useState<FitnessLanguage>("hi");
+  const [activeTab, setActiveTab] = useState<PublicNavTab>("search");
+  const [filters, setFilters] = useState<GloFilterState>(INITIAL_GLO_FILTER_STATE);
+  const [drawerProgramId, setDrawerProgramId] = useState<string | null>(null);
+  const [openedLessonId, setOpenedLessonId] = useState<string | null>(null);
+
+  // Reader-only bilingual state (strictly inside KindleSpeechifyReader toolbar)
+  const [readerLanguage, setReaderLanguage] = useState<FitnessLanguage>("en");
   const [theaterMode, setTheaterMode] = useState(false);
 
-  const sampleLessons = showcase?.sampleLessons ?? [];
-  const [selectedLessonId, setSelectedLessonId] = useState<string>(
-    showcase?.featuredLesson?.id ?? sampleLessons[0]?.id ?? "",
+  const paths = useMemo(() => showcase?.paths ?? [], [showcase]);
+  const sampleLessons = useMemo(() => showcase?.sampleLessons ?? [], [showcase]);
+
+  // Deduplicate all global lessons across progression paths & sample lessons
+  const allPublicLessons = useMemo((): FitnessLessonCard[] => {
+    const map = new Map<string, FitnessLessonCard>();
+    for (const path of paths) {
+      for (const step of path.steps) {
+        map.set(step.id, step);
+      }
+    }
+    for (const sample of sampleLessons) {
+      if (!map.has(sample.id)) {
+        map.set(sample.id, sample);
+      }
+    }
+    return Array.from(map.values());
+  }, [paths, sampleLessons]);
+
+  const sampleDetailMap = useMemo(() => {
+    const map = new Map<string, FitnessLessonDetail>();
+    for (const sample of sampleLessons) {
+      map.set(sample.id, sample);
+    }
+    return map;
+  }, [sampleLessons]);
+
+  const availableStyles = useMemo(() => {
+    const set = new Set<string>();
+    for (const l of allPublicLessons) set.add(l.style);
+    return Array.from(set).sort();
+  }, [allPublicLessons]);
+
+  const availableCategories = useMemo(() => {
+    const set = new Set<string>();
+    for (const l of allPublicLessons) set.add(l.category);
+    return Array.from(set).sort();
+  }, [allPublicLessons]);
+
+  const filteredLessons = useMemo(
+    () => filterGloLessons(allPublicLessons, filters),
+    [allPublicLessons, filters],
   );
 
-  const activeSample: FitnessLessonDetail | null =
-    sampleLessons.find((item) => item.id === selectedLessonId) ??
-    showcase?.featuredLesson ??
-    sampleLessons[0] ??
-    null;
+  const filteredPaths = useMemo(
+    () => filterGloPaths(paths, filters),
+    [paths, filters],
+  );
 
-  const yogaPath =
-    showcase?.paths.find((p) => p.discipline === "YOGA") ?? showcase?.paths[0] ?? null;
+  const activeDrawerProgram: FitnessPathSummary | null = useMemo(() => {
+    if (!drawerProgramId) return null;
+    return paths.find((p) => p.id === drawerProgramId) ?? null;
+  }, [drawerProgramId, paths]);
+
+  const openedCard: FitnessLessonCard | null = useMemo(() => {
+    if (!openedLessonId) return null;
+    return allPublicLessons.find((l) => l.id === openedLessonId) ?? null;
+  }, [allPublicLessons, openedLessonId]);
+
+  const openedFullDetail: FitnessLessonDetail | null = useMemo(() => {
+    if (!openedLessonId) return null;
+    return sampleDetailMap.get(openedLessonId) ?? null;
+  }, [openedLessonId, sampleDetailMap]);
+
+  const openedPathSteps = useMemo(() => {
+    if (!openedCard?.pathId) return [];
+    return paths.find((p) => p.id === openedCard.pathId)?.steps ?? [];
+  }, [openedCard, paths]);
+
+  const openLessonPreview = (lessonId: string) => {
+    setOpenedLessonId(lessonId);
+    setReaderLanguage("en");
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-[#0C0F14] text-stone-100">
-      {/* Top Editorial Navigation */}
-      <header className="sticky top-0 z-30 border-b border-stone-800/80 bg-[#0C0F14]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-1 text-xs font-bold tracking-wide text-amber-200 transition hover:bg-amber-500/20"
-            >
-              ScientistShield
-            </Link>
-            <span className="text-stone-600">/</span>
-            <span className="font-serif text-base font-semibold tracking-tight text-stone-100">
-              Fitness Studio — Yoga, Calisthenics &amp; Meditation
-            </span>
+    <div className="min-h-screen bg-[#FAF8F5] text-stone-900 dark:bg-[#0C0F14] dark:text-stone-100">
+      {/* ================================================================== */}
+      {/* SINGLE-ROW SERENE GLO.COM TOP BAR                                  */}
+      {/* ================================================================== */}
+      <header className="sticky top-0 z-40 border-b border-stone-200/85 bg-white/95 backdrop-blur-md dark:border-stone-800/85 dark:bg-[#0C0F14]/95">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-6">
+          {/* Left: Minimalist Brand Mark + Underlined Tabs */}
+          <div className="flex h-full items-center gap-7 sm:gap-9">
+            <GloBrandMark
+              onClick={() => {
+                setOpenedLessonId(null);
+                setActiveTab("search");
+              }}
+            />
+
+            <nav aria-label="Public studio navigation" className="flex h-full items-center gap-5 sm:gap-7">
+              {(
+                [
+                  { key: "today" as const, label: "Today" },
+                  { key: "search" as const, label: "Search" },
+                  { key: "practice" as const, label: "Practice" },
+                ] as const
+              ).map((tab) => {
+                const isActive = !openedCard && activeTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    data-testid={`public-glo-nav-${tab.key}`}
+                    onClick={() => {
+                      setOpenedLessonId(null);
+                      setActiveTab(tab.key);
+                    }}
+                    className={`relative inline-flex h-full items-center text-sm font-medium transition-colors focus-visible:outline-none ${
+                      isActive
+                        ? "text-stone-950 after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-stone-950 dark:text-white dark:after:bg-white"
+                        : "text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </nav>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="inline-flex rounded-full border border-stone-700 bg-stone-900 p-0.5 text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => setLanguage("hi")}
-                className={`rounded-full px-3 py-1 transition ${
-                  language === "hi"
-                    ? "bg-amber-400 text-stone-950"
-                    : "text-stone-300 hover:text-white"
-                }`}
-              >
-                हिन्दी
-              </button>
-              <button
-                type="button"
-                onClick={() => setLanguage("en")}
-                className={`rounded-full px-3 py-1 transition ${
-                  language === "en"
-                    ? "bg-amber-400 text-stone-950"
-                    : "text-stone-300 hover:text-white"
-                }`}
-              >
-                English
-              </button>
-            </div>
+          {/* Right: <ThemeToggle /> + Clean Sign In / Start Free Actions */}
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
 
             <Link
               href="/login"
-              className="rounded-full border border-stone-700 bg-stone-900 px-4 py-1.5 text-xs font-semibold text-stone-200 transition hover:border-amber-400/50 hover:text-white"
+              className="hidden text-xs font-medium text-stone-600 transition hover:text-stone-950 sm:inline-block dark:text-stone-300 dark:hover:text-white"
             >
-              {language === "hi" ? "साइन इन" : "Sign In"}
+              Sign in
             </Link>
+
             <Link
-              href="/register"
-              className="rounded-full bg-amber-400 px-4 py-1.5 text-xs font-bold text-stone-950 shadow transition hover:bg-amber-300"
+              href="/dashboard/fitness"
+              className="rounded-full bg-stone-900 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-stone-800 dark:bg-white dark:text-stone-950 dark:hover:bg-stone-200"
             >
-              {language === "hi" ? "निःशुल्क अभ्यास शुरू करें" : "Start Practicing"}
+              Open Studio
             </Link>
           </div>
         </div>
       </header>
 
-      {/* Glo-Style Editorial Hero */}
-      <section className="relative overflow-hidden border-b border-stone-800/80 bg-[radial-gradient(ellipse_at_top,_rgba(245,158,11,0.14),_rgba(13,148,136,0.08),_transparent_70%)] px-6 py-16 sm:py-20">
-        <div className="mx-auto max-w-6xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-500/10 px-4 py-1 text-xs font-semibold tracking-wider text-amber-200">
-            {language === "hi"
-              ? "ग्लो-प्रेरित इंटरैक्टिव साधना • किंडल + स्पीचिफ़ाई द्विभाषी रीडर"
-              : "Glo-Inspired Mindful Movement • Bilingual Kindle + Speechify Studio"}
-          </span>
-
-          <h1 className="mx-auto mt-5 max-w-4xl font-serif text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl">
-            {language === "hi"
-              ? "प्राथमिक आसन से शीर्षासन और हैंडस्टैंड सिद्धि तक की सचेत यात्रा"
-              : "From Primary Foundation to Shirshasana & Handstand Mastery"}
-          </h1>
-
-          <p className="mx-auto mt-5 max-w-3xl text-base leading-relaxed text-stone-300 sm:text-lg">
-            {language === "hi"
-              ? "हठ योग, कैलिस्थेनिक्स कौशल और प्राणायाम-ध्यान का एक शांत डिजिटल स्टूडियो—जहाँ प्रत्येक आसन में लाइव शब्द-दर-शब्द ऑडियो हाइलाइटिंग रीडर (हिन्दी एवं English) और 2D/3D मांसपेशी व अंग मानचित्र शामिल है।"
-              : "A calm, editorial sanctuary uniting classical Hatha Yoga progressions, bodyweight Calisthenics skill trees, and Pranayama meditation—with live word-by-word Hindi/English audio reading and 2D/3D anatomical visualization."}
-          </p>
-
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link
-              href="/dashboard/fitness"
-              className="rounded-full bg-amber-400 px-7 py-3 text-sm font-bold text-stone-950 shadow-lg shadow-amber-500/15 transition hover:bg-amber-300"
+      {/* ================================================================== */}
+      {/* INTERACTIVE CLASS PREVIEW STUDIO WHEN A CARD IS CLICKED            */}
+      {/* ================================================================== */}
+      {openedCard ? (
+        <main
+          data-testid="public-interactive-lesson-studio"
+          className="mx-auto max-w-7xl space-y-7 px-6 py-7"
+        >
+          {/* Clean Back to Search Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200/80 pb-4 dark:border-stone-800/80">
+            <button
+              type="button"
+              data-testid="public-back-to-search-btn"
+              onClick={() => {
+                setOpenedLessonId(null);
+                setActiveTab("search");
+              }}
+              className="inline-flex items-center gap-2 text-sm font-medium text-stone-600 transition hover:text-stone-950 dark:text-stone-300 dark:hover:text-white"
             >
-              {language === "hi" ? "स्टूडियो में प्रवेश करें →" : "Enter Interactive Studio →"}
-            </Link>
-            <Link
-              href="/register"
-              className="rounded-full border border-stone-700 bg-stone-900/80 px-7 py-3 text-sm font-semibold text-stone-100 transition hover:border-teal-400/50 hover:text-teal-200"
-            >
-              {language === "hi" ? "नया अकाउंट बनाएँ" : "Create Free Account"}
-            </Link>
-            <a
-              href="#live-reader-preview"
-              className="rounded-full border border-teal-500/35 bg-teal-500/10 px-6 py-3 text-sm font-semibold text-teal-200 transition hover:bg-teal-500/20"
-            >
-              {language === "hi" ? "लाइव किंडल रीडर आज़माएँ" : "Try Live Reader Below"}
-            </a>
+              <span aria-hidden="true">&larr;</span>
+              <span>Back to Search</span>
+            </button>
+
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-900 px-3 py-1 font-medium text-white dark:bg-stone-800">
+                <LevelBarsIcon difficulty={openedCard.difficulty} className="h-3 w-3" />
+                <span>{formatGloLevel(openedCard.difficulty)}</span>
+                <span>•</span>
+                <span>{openedCard.durationMinutes} mins</span>
+              </span>
+              <Link
+                href="/login"
+                className="rounded-full border border-stone-300 bg-white px-3.5 py-1 font-semibold text-stone-800 transition hover:border-stone-400 dark:border-stone-700 dark:bg-[#161B26] dark:text-stone-200"
+              >
+                Sign in to save progress
+              </Link>
+            </div>
           </div>
-        </div>
 
-        {/* 3 Sub-Module Pillars */}
-        <div className="mx-auto mt-14 grid max-w-6xl gap-5 md:grid-cols-3">
-          <article className="rounded-3xl border border-amber-500/25 bg-stone-900/65 p-6 backdrop-blur">
-            <div className="flex items-center justify-between">
-              <span className="rounded-full border border-amber-400/35 bg-amber-500/15 px-3 py-0.5 text-xs font-bold text-amber-200">
-                01 • YOGA
-              </span>
-              <span className="font-mono text-xs text-stone-400">
-                {showcase?.disciplineCounts.YOGA ?? 4}{" "}
-                {language === "hi" ? "चरणबद्ध आसन" : "Guided Steps"}
-              </span>
-            </div>
-            <h2 className="mt-4 font-serif text-xl font-bold text-white">
-              {language === "hi" ? "शास्त्रीय हठ योग प्रगति" : "Classical Hatha Yoga"}
-            </h2>
-            <p className="mt-2 text-xs leading-relaxed text-stone-300">
-              {language === "hi"
-                ? "बालासन और अधोमुख श्वानासन की नींव से डॉल्फिन आसन होते हुए बिना गर्दन पर दबाव डाले सुरक्षित सालम्ब शीर्षासन तक पहुँचें।"
-                : "Progress safely from Child's & Downward-Facing Dog through Dolphin serratus prep into crown-light Salamba Shirshasana."}
-            </p>
-          </article>
-
-          <article className="rounded-3xl border border-teal-500/25 bg-stone-900/65 p-6 backdrop-blur">
-            <div className="flex items-center justify-between">
-              <span className="rounded-full border border-teal-400/35 bg-teal-500/15 px-3 py-0.5 text-xs font-bold text-teal-200">
-                02 • CALISTHENICS
-              </span>
-              <span className="font-mono text-xs text-stone-400">
-                {showcase?.disciplineCounts.CALISTHENICS ?? 4}{" "}
-                {language === "hi" ? "कौशल चरण" : "Skill Stages"}
-              </span>
-            </div>
-            <h2 className="mt-4 font-serif text-xl font-bold text-white">
-              {language === "hi" ? "कैलिस्थेनिक्स कौशल वृक्ष" : "Calisthenics Skill Mastery"}
-            </h2>
-            <p className="mt-2 text-xs leading-relaxed text-stone-300">
-              {language === "hi"
-                ? "स्कैपुलर पुश-अप्स, हॉलो बॉडी होल्ड, एलिवेटेड पाइक और चेस्ट-टू-वॉल संरेखण से स्वतंत्र फ्रीस्टैंडिंग हैंडस्टैंड सीखें।"
-                : "Build strict hollow-body tension, vertical pike pressing power, chest-to-wall stacking, and freestanding fingertip balance."}
-            </p>
-          </article>
-
-          <article className="rounded-3xl border border-indigo-500/25 bg-stone-900/65 p-6 backdrop-blur">
-            <div className="flex items-center justify-between">
-              <span className="rounded-full border border-indigo-400/35 bg-indigo-500/15 px-3 py-0.5 text-xs font-bold text-indigo-200">
-                03 • MEDITATION
-              </span>
-              <span className="font-mono text-xs text-stone-400">
-                {showcase?.disciplineCounts.MEDITATION ?? 2}{" "}
-                {language === "hi" ? "ध्यान सत्र" : "Contemplations"}
-              </span>
-            </div>
-            <h2 className="mt-4 font-serif text-xl font-bold text-white">
-              {language === "hi" ? "प्राणायाम एवं अजपा ध्यान" : "Pranayama & Dhyana"}
-            </h2>
-            <p className="mt-2 text-xs leading-relaxed text-stone-300">
-              {language === "hi"
-                ? "नाड़ी शोधन द्वारा स्वायत्त तंत्रिका तंत्र को संतुलित करें और सोऽहम् श्वास-साक्षी ध्यान में गहरी मानसिक शांति पाएँ।"
-                : "Balance autonomic tone with Nadi Shodhana breathwork before resting in effortless Soham breath-witness meditation."}
-            </p>
-          </article>
-        </div>
-      </section>
-
-      {/* Visual Hatha Yoga Progression Timeline (Primary Pose -> Shirshasana) */}
-      {yogaPath && (
-        <section className="mx-auto max-w-7xl px-6 py-16">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-widest text-amber-300">
-                {language === "hi"
-                  ? "संरचित प्रगति पथ • प्राथमिक आसन से लक्ष्य सिद्धि"
-                  : "Structured Progression Architecture • Primary Pose to Mastery"}
-              </span>
-              <h2 className="mt-1 font-serif text-3xl font-bold text-white">
-                {language === "hi" ? yogaPath.titleHi : yogaPath.titleEn}
-              </h2>
-              <p className="mt-2 max-w-3xl text-sm text-stone-300">
-                {language === "hi" ? yogaPath.descriptionHi : yogaPath.descriptionEn}
+          {/* Class Header & Step Strip */}
+          <section className="space-y-4">
+            <div className="max-w-3xl">
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-stone-500 dark:text-stone-400">
+                {openedCard.style} • {openedCard.category} • Step {openedCard.stepOrder}
+              </p>
+              <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-stone-950 sm:text-3xl dark:text-white">
+                {openedCard.titleEn}
+              </h1>
+              {openedCard.sanskritOrAltName && (
+                <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+                  {openedCard.sanskritOrAltName}
+                </p>
+              )}
+              <p className="mt-2 text-sm leading-relaxed text-stone-600 dark:text-stone-300">
+                {openedCard.subtitleEn}
               </p>
             </div>
-            <span className="font-mono text-xs text-stone-400">
-              {yogaPath.estimatedWeeks} {language === "hi" ? "सप्ताह की यात्रा" : "Weeks Guided"} •{" "}
-              {yogaPath.steps.length} {language === "hi" ? "चरण" : "Stages"}
-            </span>
-          </div>
 
-          <div className="mt-8 grid gap-4 md:grid-cols-4">
-            {yogaPath.steps.map((step, index) => {
-              const isFinalMastery = index === yogaPath.steps.length - 1;
-              return (
-                <div
-                  key={step.id}
-                  className={`relative flex flex-col justify-between rounded-3xl border p-5 transition ${
-                    isFinalMastery
-                      ? "border-amber-400/50 bg-gradient-to-b from-amber-500/15 to-stone-900/90 shadow-lg shadow-amber-950/30"
-                      : "border-stone-800 bg-stone-900/60"
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[11px] font-bold text-amber-200">
-                        {index === 0
-                          ? language === "hi"
-                            ? "चरण 1 • प्राथमिक आधार"
-                            : "Step 1 • Primary Pose"
-                          : isFinalMastery
-                            ? language === "hi"
-                              ? `चरण ${step.stepOrder} • लक्ष्य सिद्धि`
-                              : `Step ${step.stepOrder} • Mastery Target`
-                            : language === "hi"
-                              ? `चरण ${step.stepOrder} • प्रगति`
-                              : `Step ${step.stepOrder} • Progression`}
-                      </span>
-                      <span className="font-mono text-[11px] text-stone-400">
-                        {step.durationMinutes}m
-                      </span>
-                    </div>
-
-                    <h3 className="mt-3 font-serif text-lg font-bold text-white">
-                      {language === "hi" ? step.titleHi : step.titleEn}
-                    </h3>
-                    {step.sanskritOrAltName && (
-                      <p className="mt-0.5 text-[11px] font-medium text-amber-200/80">
-                        {step.sanskritOrAltName}
-                      </p>
-                    )}
-                    <p className="mt-2 text-xs leading-relaxed text-stone-300">
-                      {language === "hi" ? step.subtitleHi : step.subtitleEn}
-                    </p>
-                  </div>
-
-                  <div className="mt-4 border-t border-stone-800/80 pt-3 text-[11px] text-stone-400">
-                    {step.primaryPrerequisite ? (
-                      <span>
-                        {language === "hi" ? "पूर्व-आवश्यक: " : "Requires: "}
-                        <strong className="text-stone-200">
-                          {language === "hi"
-                            ? step.primaryPrerequisite.titleHi
-                            : step.primaryPrerequisite.titleEn}
-                        </strong>
-                      </span>
-                    ) : (
-                      <span className="text-emerald-300">
-                        {language === "hi"
-                          ? "✦ यहाँ से यात्रा आरंभ करें"
-                          : "✦ Entry Foundation Pose"}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Interactive Live Preview: YouTube Player + Kindle/Speechify Reader + 2D/3D Anatomy */}
-      <section
-        id="live-reader-preview"
-        className="border-t border-stone-800/80 bg-stone-950/60 px-6 py-16"
-      >
-        <div className="mx-auto max-w-7xl">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-widest text-teal-300">
-                {language === "hi"
-                  ? "लाइव इंटरैक्टिव स्टूडियो पूर्वावलोकन (GET /api/v1/fitness/public-showcase)"
-                  : "Live Interactive Studio Preview (GET /api/v1/fitness/public-showcase)"}
-              </span>
-              <h2 className="mt-1 font-serif text-3xl font-bold text-white">
-                {language === "hi"
-                  ? "किंडल + स्पीचिफ़ाई रीडर और 2D/3D शारीरिक मानचित्र का अनुभव करें"
-                  : "Experience the Bilingual Kindle Reader & 2D/3D Anatomy Map"}
-              </h2>
-            </div>
-
-            {sampleLessons.length > 1 && (
-              <div className="flex flex-wrap gap-2">
-                {sampleLessons.map((sample) => (
-                  <button
-                    key={sample.id}
-                    type="button"
-                    onClick={() => setSelectedLessonId(sample.id)}
-                    className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                      activeSample?.id === sample.id
-                        ? "border-amber-400 bg-amber-400 text-stone-950"
-                        : "border-stone-700 bg-stone-900 text-stone-300 hover:border-stone-500"
-                    }`}
-                  >
-                    [{sample.discipline}]{" "}
-                    {language === "hi" ? sample.titleHi : sample.titleEn}
-                  </button>
-                ))}
+            {openedPathSteps.length > 1 && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="mr-1 text-xs font-medium text-stone-500 dark:text-stone-400">
+                  Program steps:
+                </span>
+                {openedPathSteps.map((step) => {
+                  const isCurrent = step.id === openedCard.id;
+                  return (
+                    <button
+                      key={step.id}
+                      type="button"
+                      onClick={() => {
+                        if (!isCurrent) {
+                          openLessonPreview(step.id);
+                        }
+                      }}
+                      className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                        isCurrent
+                          ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
+                          : "border-stone-200 bg-white text-stone-700 hover:border-stone-300 dark:border-stone-800 dark:bg-[#161B24] dark:text-stone-300"
+                      }`}
+                    >
+                      {step.stepOrder}. {step.titleEn}
+                    </button>
+                  );
+                })}
               </div>
             )}
-          </div>
+          </section>
 
-          {activeSample ? (
-            <div className="mt-8 space-y-6">
-              <div
-                className={`grid gap-6 ${
-                  theaterMode ? "grid-cols-1" : "lg:grid-cols-12"
-                }`}
-              >
+          {/* Split / Theater Studio Grid: YouTube Player + Kindle/Speechify Reader */}
+          {(() => {
+            const fallbackSections = buildPreviewSectionsFromCard(openedCard);
+            const sectionsEn = openedFullDetail?.readerSectionsEn ?? fallbackSections.en;
+            const sectionsHi = openedFullDetail?.readerSectionsHi ?? fallbackSections.hi;
+
+            return (
+              <div className={`grid gap-6 ${theaterMode ? "grid-cols-1" : "lg:grid-cols-12"}`}>
                 <div className={theaterMode ? "col-span-1" : "lg:col-span-6"}>
                   <YoutubeStudioPlayer
-                    youtubeVideoId={activeSample.youtubeVideoId}
-                    title={language === "hi" ? activeSample.titleHi : activeSample.titleEn}
-                    sanskritOrAltName={activeSample.sanskritOrAltName}
-                    discipline={activeSample.discipline}
-                    style={activeSample.style}
-                    durationMinutes={activeSample.durationMinutes}
+                    youtubeVideoId={openedCard.youtubeVideoId}
+                    title={openedCard.titleEn}
+                    sanskritOrAltName={openedCard.sanskritOrAltName}
+                    discipline={openedCard.discipline}
+                    style={openedCard.style}
+                    durationMinutes={openedCard.durationMinutes}
                     isTheaterMode={theaterMode}
                     onToggleTheaterMode={() => setTheaterMode((v) => !v)}
-                    language={language}
+                    language="en"
                   />
                 </div>
 
                 <div className={theaterMode ? "col-span-1" : "lg:col-span-6"}>
                   <KindleSpeechifyReader
-                    sectionsEn={activeSample.readerSectionsEn}
-                    sectionsHi={activeSample.readerSectionsHi}
-                    language={language}
-                    onLanguageChange={setLanguage}
-                    audioUrlEn={activeSample.audioUrlEn}
-                    audioUrlHi={activeSample.audioUrlHi}
-                    lessonTitleEn={activeSample.titleEn}
-                    lessonTitleHi={activeSample.titleHi}
+                    sectionsEn={sectionsEn}
+                    sectionsHi={sectionsHi}
+                    language={readerLanguage}
+                    onLanguageChange={setReaderLanguage}
+                    audioUrlEn={openedFullDetail?.audioUrlEn}
+                    audioUrlHi={openedFullDetail?.audioUrlHi}
+                    lessonTitleEn={openedCard.titleEn}
+                    lessonTitleHi={openedCard.titleHi}
                     compactPreview={!theaterMode}
                   />
                 </div>
               </div>
+            );
+          })()}
 
-              <AnatomyVisualizer
-                primaryMuscles={activeSample.targetMusclesPrimary}
-                secondaryMuscles={activeSample.targetMusclesSecondary}
-                targetOrgans={activeSample.targetOrgans}
-                anatomyImageUrl={activeSample.anatomyImageUrl}
-                language={language}
+          {/* 2D/3D Anatomy Map */}
+          <AnatomyVisualizer
+            primaryMuscles={openedCard.targetMusclesPrimary}
+            secondaryMuscles={openedCard.targetMusclesSecondary}
+            targetOrgans={openedCard.targetOrgans}
+            anatomyImageUrl={openedCard.anatomyImageUrl}
+            language="en"
+          />
+        </main>
+      ) : (
+        <>
+          {/* ---------------- VIEW: SEARCH (DEFAULT ACTIVE) ---------------- */}
+          {activeTab === "search" && (
+            <div>
+              <GloSearchHero
+                filters={filters}
+                onChange={setFilters}
+                availableStyles={availableStyles}
+                availableCategories={availableCategories}
               />
-            </div>
-          ) : (
-            <div className="mt-8 rounded-3xl border border-stone-800 bg-stone-900/50 p-8 text-center text-sm text-stone-400">
-              Start the NestJS API gateway (<code className="font-mono">pnpm dev</code>) and run{" "}
-              <code className="font-mono">pnpm db:seed</code> to explore the live interactive sample
-              studio lesson here.
+
+              <main className="mx-auto max-w-7xl space-y-16 px-6 py-10">
+                {/* 1. Thumbnail-First 3-Column Class Grid ("Just added") */}
+                <section aria-label="Studio classes">
+                  <div className="mb-6 flex items-baseline justify-between gap-4">
+                    <h1 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
+                      {hasActiveGloFilters(filters) ? "Classes" : "Just added"}
+                    </h1>
+
+                    <div className="flex items-center gap-3 text-xs text-stone-500 dark:text-stone-400">
+                      <span>
+                        {filteredLessons.length}{" "}
+                        {filteredLessons.length === 1 ? "class" : "classes"}
+                      </span>
+                      {hasActiveGloFilters(filters) && (
+                        <button
+                          type="button"
+                          onClick={() => setFilters(INITIAL_GLO_FILTER_STATE)}
+                          className="font-medium text-stone-900 underline underline-offset-4 dark:text-white"
+                        >
+                          Clear all
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {filteredLessons.length > 0 ? (
+                    <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+                      {filteredLessons.map((lesson, idx) => (
+                        <GloClassCard
+                          key={lesson.id}
+                          lesson={lesson}
+                          preferNewBadge={!hasActiveGloFilters(filters) && idx < 3}
+                          onOpenLesson={openLessonPreview}
+                          onOpenProgram={(pathId) => setDrawerProgramId(pathId)}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-stone-200/80 bg-white p-12 text-center dark:border-stone-800 dark:bg-[#141923]">
+                      <p className="text-sm font-medium text-stone-800 dark:text-stone-200">
+                        {allPublicLessons.length === 0
+                          ? "Studio catalog is offline. Start the API service to browse live classes."
+                          : "No classes matched your current search or filters."}
+                      </p>
+                      {hasActiveGloFilters(filters) && (
+                        <button
+                          type="button"
+                          onClick={() => setFilters(INITIAL_GLO_FILTER_STATE)}
+                          className="mt-4 rounded-full bg-stone-900 px-5 py-2 text-xs font-semibold text-white transition hover:bg-stone-800 dark:bg-white dark:text-stone-950"
+                        >
+                          Reset filters
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </section>
+
+                {/* 2. Visual "Guided programs" Row */}
+                {filteredPaths.length > 0 && (
+                  <section aria-label="Guided programs">
+                    <div className="mb-6 flex items-baseline justify-between gap-4">
+                      <div>
+                        <h2 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
+                          Guided programs
+                        </h2>
+                        <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                          Structured progressions from primary foundation to Shirshasana, Handstand, and Pranayama stillness
+                        </p>
+                      </div>
+                      <span className="text-xs text-stone-500 dark:text-stone-400">
+                        {filteredPaths.length}{" "}
+                        {filteredPaths.length === 1 ? "program" : "programs"}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+                      {filteredPaths.map((path) => (
+                        <GloProgramCard
+                          key={path.id}
+                          path={path}
+                          onSelectProgram={(selected) => setDrawerProgramId(selected.id)}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
+              </main>
             </div>
           )}
 
-          {/* Bottom CTA Banner */}
-          <div className="mt-12 flex flex-col items-center justify-between gap-6 rounded-3xl border border-amber-500/30 bg-gradient-to-r from-stone-900 via-stone-900 to-teal-950/60 p-8 text-center sm:flex-row sm:text-left">
-            <div>
-              <h3 className="font-serif text-2xl font-bold text-white">
-                {language === "hi"
-                  ? "अपनी व्यक्तिगत साधना प्रगति और मास्टरी नोट्स सहेजने के लिए तैयार हैं?"
-                  : "Ready to track your pose mastery, practice streak & personal notes?"}
-              </h3>
-              <p className="mt-1 text-sm text-stone-300">
-                {language === "hi"
-                  ? "सदस्य स्टूडियो में सभी 10+ द्विभाषी सत्र, प्रगति वृक्ष और अभ्यास डायरी अनलॉक करें।"
-                  : "Sign in to unlock full progression trees, step-by-step mastery tracking, and bilingual practice journaling."}
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-3">
-              <Link
-                href="/login"
-                className="rounded-full border border-stone-700 bg-stone-950 px-5 py-2.5 text-xs font-semibold text-stone-200 transition hover:border-amber-400/50"
-              >
-                {language === "hi" ? "साइन इन करें" : "Sign In"}
-              </Link>
-              <Link
-                href="/register"
-                className="rounded-full bg-amber-400 px-6 py-2.5 text-xs font-bold text-stone-950 transition hover:bg-amber-300"
-              >
-                {language === "hi" ? "निःशुल्क शुरू करें →" : "Start Practicing →"}
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
+          {/* ---------------- VIEW: TODAY ---------------- */}
+          {activeTab === "today" && (
+            <main className="mx-auto max-w-7xl space-y-12 px-6 py-10">
+              <section className="flex flex-col justify-between gap-6 border-b border-stone-200/80 pb-8 sm:flex-row sm:items-end dark:border-stone-800/80">
+                <div>
+                  <p className="text-xs font-medium uppercase tracking-[0.16em] text-stone-500 dark:text-stone-400">
+                    Today
+                  </p>
+                  <h1 className="mt-1 text-2xl font-semibold tracking-tight text-stone-950 sm:text-3xl dark:text-white">
+                    Welcome to Glo Studio
+                  </h1>
+                  <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+                    Mindful Hatha Yoga, Calisthenics skill progressions, and Pranayama stillness.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <Link
+                    href="/login"
+                    className="rounded-full border border-stone-300 bg-white px-5 py-2 text-xs font-semibold text-stone-800 transition hover:border-stone-400 dark:border-stone-700 dark:bg-[#161B26] dark:text-stone-200"
+                  >
+                    Sign in
+                  </Link>
+                  <Link
+                    href="/register"
+                    className="rounded-full bg-stone-900 px-5 py-2 text-xs font-semibold text-white transition hover:bg-stone-800 dark:bg-white dark:text-stone-950"
+                  >
+                    Create free account
+                  </Link>
+                </div>
+              </section>
+
+              {allPublicLessons.length > 0 && (
+                <section aria-label="Featured foundational classes">
+                  <div className="mb-6 flex items-baseline justify-between">
+                    <h2 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
+                      Recommended to start
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("search")}
+                      className="text-xs font-medium text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white"
+                    >
+                      Explore catalog &rarr;
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+                    {allPublicLessons
+                      .filter((l) => l.stepOrder === 1)
+                      .slice(0, 3)
+                      .map((lesson) => (
+                        <GloClassCard
+                          key={lesson.id}
+                          lesson={lesson}
+                          preferNewBadge
+                          onOpenLesson={openLessonPreview}
+                          onOpenProgram={(pathId) => setDrawerProgramId(pathId)}
+                        />
+                      ))}
+                  </div>
+                </section>
+              )}
+            </main>
+          )}
+
+          {/* ---------------- VIEW: PRACTICE ---------------- */}
+          {activeTab === "practice" && (
+            <main className="mx-auto max-w-7xl space-y-12 px-6 py-10">
+              <section className="flex flex-col justify-between gap-4 border-b border-stone-200/80 pb-6 sm:flex-row sm:items-end dark:border-stone-800/80">
+                <div>
+                  <h1 className="text-2xl font-semibold tracking-tight text-stone-950 dark:text-white">
+                    Guided Practice &amp; Progressions
+                  </h1>
+                  <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+                    Explore every step-by-step program, or sign in to track your personal mastery and practice streak.
+                  </p>
+                </div>
+                <Link
+                  href="/login"
+                  className="rounded-full bg-stone-900 px-5 py-2 text-xs font-semibold text-white transition hover:bg-stone-800 dark:bg-white dark:text-stone-950"
+                >
+                  Sign in to track practice
+                </Link>
+              </section>
+
+              {paths.length > 0 && (
+                <section aria-label="All guided programs">
+                  <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+                    {paths.map((path) => (
+                      <GloProgramCard
+                        key={path.id}
+                        path={path}
+                        onSelectProgram={(selected) => setDrawerProgramId(selected.id)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+            </main>
+          )}
+        </>
+      )}
+
+      {/* Step-by-Step Guided Program Drawer */}
+      <GloProgramDrawer
+        path={activeDrawerProgram}
+        onClose={() => setDrawerProgramId(null)}
+        onOpenLesson={openLessonPreview}
+      />
     </div>
   );
 }

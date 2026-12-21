@@ -2,8 +2,9 @@
 
 import type { FitnessLanguage, FitnessReaderSection } from "@repo/contracts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTheme } from "@/components/theme-provider";
 
-type ReaderThemeKey = "sepia" | "paper" | "night";
+type ReaderThemeKey = "paper" | "sepia" | "night";
 type PlaybackSpeed = 0.75 | 1 | 1.25 | 1.5;
 
 interface WordToken {
@@ -62,6 +63,20 @@ const THEME_CONFIG: Record<
     sectionChipActive: string;
   }
 > = {
+  paper: {
+    labelEn: "Calm Paper",
+    labelHi: "शांत पेपर",
+    shellClass: "border-slate-200/90 bg-[#F8FAFC] text-slate-900",
+    toolbarClass: "border-slate-200 bg-slate-100/90 text-slate-800",
+    headingClass: "text-slate-950",
+    bodyClass: "text-slate-800",
+    mutedClass: "text-slate-500",
+    activeSentenceClass: "rounded-lg bg-sky-200/55 ring-1 ring-sky-400/50",
+    activeWordClass: "rounded bg-sky-400 px-1 py-0.5 font-semibold text-slate-950 shadow-sm",
+    cueBoxClass: "border-slate-200 bg-white text-slate-800",
+    sectionChipIdle: "border-slate-300 bg-white text-slate-600 hover:bg-slate-200/60",
+    sectionChipActive: "border-slate-800 bg-slate-900 text-white",
+  },
   sepia: {
     labelEn: "Kindle Sepia",
     labelHi: "किंडल सेपिया",
@@ -75,20 +90,6 @@ const THEME_CONFIG: Record<
     cueBoxClass: "border-amber-800/20 bg-[#F3E6CE] text-[#33261E]",
     sectionChipIdle: "border-amber-900/20 bg-[#FAF1DF] text-[#5C493B] hover:bg-amber-200/50",
     sectionChipActive: "border-amber-700/50 bg-amber-700 text-amber-50",
-  },
-  paper: {
-    labelEn: "Calm Paper",
-    labelHi: "शांत पेपर",
-    shellClass: "border-slate-300 bg-[#F8FAFC] text-slate-900",
-    toolbarClass: "border-slate-200 bg-slate-100 text-slate-800",
-    headingClass: "text-slate-950",
-    bodyClass: "text-slate-800",
-    mutedClass: "text-slate-500",
-    activeSentenceClass: "rounded-lg bg-sky-200/55 ring-1 ring-sky-400/50",
-    activeWordClass: "rounded bg-sky-400 px-1 py-0.5 font-semibold text-slate-950 shadow-sm",
-    cueBoxClass: "border-slate-200 bg-white text-slate-800",
-    sectionChipIdle: "border-slate-300 bg-white text-slate-600 hover:bg-slate-200/60",
-    sectionChipActive: "border-slate-800 bg-slate-900 text-white",
   },
   night: {
     labelEn: "Night Slate",
@@ -215,7 +216,13 @@ export function KindleSpeechifyReader({
   lessonTitleHi,
   compactPreview = false,
 }: KindleSpeechifyReaderProps) {
-  const [theme, setTheme] = useState<ReaderThemeKey>("sepia");
+  const { resolvedTheme } = useTheme();
+  // Harmoniously default reader theme with global `resolvedTheme` (`Calm Paper` for Light, `Night Slate` for Dark)
+  // while preserving manual 3-mode override (`Calm Paper` / `Kindle Sepia` / `Night Slate`).
+  const [manualThemeOverride, setManualThemeOverride] = useState<ReaderThemeKey | null>(null);
+  const theme: ReaderThemeKey =
+    manualThemeOverride ?? (resolvedTheme === "dark" ? "night" : "paper");
+
   const [fontStep, setFontStep] = useState<number>(1);
   const [speed, setSpeed] = useState<PlaybackSpeed>(1);
   const [autoScroll, setAutoScroll] = useState<boolean>(true);
@@ -726,7 +733,8 @@ export function KindleSpeechifyReader({
     <section
       aria-label="Kindle & Speechify Bilingual Reader"
       data-testid="kindle-speechify-reader"
-      className={`overflow-hidden rounded-3xl border shadow-2xl transition-colors duration-200 ${currentTheme.shellClass}`}
+      data-reader-theme={theme}
+      className={`overflow-hidden rounded-3xl border shadow-xl transition-colors duration-200 dark:shadow-2xl ${currentTheme.shellClass}`}
     >
       {/* Top Reader Controls: Bilingual Toggle, Theme Modes, Typography */}
       <div
@@ -777,12 +785,13 @@ export function KindleSpeechifyReader({
             aria-label="Reader Theme Selector"
             className="inline-flex items-center gap-1 rounded-full border border-stone-500/25 bg-black/5 p-1 text-[11px] font-semibold"
           >
-            {(["sepia", "paper", "night"] as const).map((themeKey) => (
+            {(["paper", "sepia", "night"] as const).map((themeKey) => (
               <button
                 key={themeKey}
                 type="button"
+                aria-pressed={theme === themeKey}
                 data-testid={`reader-theme-${themeKey}`}
-                onClick={() => setTheme(themeKey)}
+                onClick={() => setManualThemeOverride(themeKey)}
                 className={`rounded-full px-2.5 py-0.5 transition ${
                   theme === themeKey
                     ? "bg-stone-900 text-amber-100 shadow-sm"
@@ -994,7 +1003,7 @@ export function KindleSpeechifyReader({
 
                 <div className={`space-y-4 ${currentTheme.bodyClass}`}>
                   {paragraphs.map((paraSentences, pIdx) => (
-                    <p key={pIdx} className=" tracking-[0.01em]">
+                    <p key={pIdx} className="tracking-[0.01em]">
                       {paraSentences.map((s, sIdx) => (
                         <span key={s.sentenceIndex}>
                           {renderInteractiveSentence(s)}

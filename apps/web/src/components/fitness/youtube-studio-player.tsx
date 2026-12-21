@@ -22,17 +22,20 @@ const DISCIPLINE_BADGE_MAP: Record<
   YOGA: {
     en: "Hatha & Asana Studio",
     hi: "हठ योग साधना",
-    classes: "border-amber-400/35 bg-amber-500/15 text-amber-200",
+    classes:
+      "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:border-amber-400/35 dark:text-amber-200",
   },
   CALISTHENICS: {
     en: "Calisthenics Skill Lab",
     hi: "कैलिस्थेनिक्स कौशल",
-    classes: "border-teal-400/35 bg-teal-500/15 text-teal-200",
+    classes:
+      "border-teal-600/40 bg-teal-500/15 text-teal-800 dark:border-teal-400/35 dark:text-teal-200",
   },
   MEDITATION: {
     en: "Pranayama & Dhyana",
     hi: "प्राणायाम एवं ध्यान",
-    classes: "border-indigo-400/35 bg-indigo-500/15 text-indigo-200",
+    classes:
+      "border-indigo-600/40 bg-indigo-500/15 text-indigo-800 dark:border-indigo-400/35 dark:text-indigo-200",
   },
 };
 
@@ -57,35 +60,35 @@ export function YoutubeStudioPlayer({
   return (
     <section
       aria-label="Studio Video Player"
-      className="overflow-hidden rounded-3xl border border-stone-800/90 bg-stone-950/90 shadow-2xl"
+      className="overflow-hidden rounded-2xl border border-stone-200/90 bg-white shadow-sm dark:border-stone-800/90 dark:bg-[#12161F]"
     >
       {/* Top Editorial Studio Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-800/80 bg-stone-900/70 px-5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200/80 bg-stone-50/80 px-5 py-3 dark:border-stone-800/80 dark:bg-[#161B26]">
         <div className="flex flex-wrap items-center gap-2.5">
           <span
             className={`rounded-full border px-3 py-0.5 text-[11px] font-semibold tracking-wide ${badge.classes}`}
           >
             {language === "hi" ? badge.hi : badge.en}
           </span>
-          <span className="text-xs font-medium text-stone-300">{style}</span>
-          <span className="text-stone-600">•</span>
-          <span className="font-mono text-xs text-stone-400">
+          <span className="text-xs font-medium text-stone-700 dark:text-stone-300">{style}</span>
+          <span className="text-stone-400 dark:text-stone-600">•</span>
+          <span className="font-mono text-xs text-stone-500 dark:text-stone-400">
             {durationMinutes} {language === "hi" ? "मिनट" : "min"}
           </span>
           {sanskritOrAltName && (
-            <span className="hidden truncate text-xs text-amber-200/85 md:inline">
+            <span className="hidden truncate text-xs text-amber-800/85 md:inline dark:text-amber-200/85">
               — {sanskritOrAltName}
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-700/80 bg-stone-950/80 px-3 py-1 text-[11px] font-medium text-stone-300 transition hover:border-stone-600">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3 py-1 text-[11px] font-medium text-stone-700 transition hover:border-stone-400 dark:border-stone-700/80 dark:bg-stone-950/80 dark:text-stone-300 dark:hover:border-stone-600">
             <input
               type="checkbox"
               checked={autoplay}
               onChange={(e) => setAutoplay(e.target.checked)}
-              className="h-3 w-3 rounded border-stone-600 bg-stone-900 text-amber-400 focus:ring-0"
+              className="h-3 w-3 rounded border-stone-400 bg-white text-amber-500 focus:ring-0 dark:border-stone-600 dark:bg-stone-900 dark:text-amber-400"
             />
             {language === "hi" ? "ऑटो-प्ले" : "Autoplay"}
           </label>
@@ -93,7 +96,7 @@ export function YoutubeStudioPlayer({
           <button
             type="button"
             onClick={onToggleTheaterMode}
-            className="inline-flex items-center gap-1.5 rounded-full border border-stone-700/80 bg-stone-950/80 px-3 py-1 text-[11px] font-semibold text-stone-200 transition hover:border-amber-400/50 hover:text-amber-200"
+            className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3 py-1 text-[11px] font-semibold text-stone-800 transition hover:border-amber-500/50 hover:text-amber-800 dark:border-stone-700/80 dark:bg-stone-950/80 dark:text-stone-200 dark:hover:border-amber-400/50 dark:hover:text-amber-200"
           >
             {isTheaterMode
               ? language === "hi"

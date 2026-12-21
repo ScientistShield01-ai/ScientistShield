@@ -9,6 +9,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   logoutWithApi,
   readStoredSession,
@@ -137,8 +138,9 @@ export default function DashboardPage() {
   if (loading) {
     return (
       <main className="mx-auto flex min-h-screen max-w-6xl items-center justify-center px-6">
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 px-6 py-4 text-sm text-slate-300">
-          Verifying session &amp; module entitlements via <code className="font-mono">/api/v1/auth/me</code>...
+        <div className="rounded-xl border border-slate-200 bg-white px-6 py-4 text-sm text-slate-700 shadow-sm dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300 dark:shadow-none">
+          Verifying session &amp; module entitlements via{" "}
+          <code className="font-mono text-sky-700 dark:text-sky-300">/api/v1/auth/me</code>...
         </div>
       </main>
     );
@@ -147,28 +149,31 @@ export default function DashboardPage() {
   if (errorMessage || !profile) {
     return (
       <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-6">
-        <div className="rounded-2xl border border-rose-500/30 bg-rose-950/30 p-6">
-          <h1 className="text-lg font-semibold text-rose-200">Session Verification Error</h1>
-          <p className="mt-2 text-xs text-rose-200/80">
+        <div className="rounded-2xl border border-rose-500/35 bg-rose-50/90 p-6 shadow-md dark:border-rose-500/30 dark:bg-rose-950/30 dark:shadow-none">
+          <h1 className="text-lg font-semibold text-rose-900 dark:text-rose-200">
+            Session Verification Error
+          </h1>
+          <p className="mt-2 text-xs text-rose-800/90 dark:text-rose-200/80">
             {errorMessage ?? "No active authenticated profile available."}
           </p>
-          <div className="mt-4 flex gap-3">
+          <div className="mt-4 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => {
                 setLoading(true);
                 void loadSession();
               }}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+              className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               Retry
             </button>
             <Link
               href="/login"
-              className="rounded-lg bg-sky-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+              className="rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"
             >
               Return to Sign In
             </Link>
+            <ThemeToggle />
           </div>
         </div>
       </main>
@@ -189,30 +194,33 @@ export default function DashboardPage() {
     .join("");
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
+    <div className="min-h-screen bg-canvas text-ink-primary">
       {/* App Shell Top Navigation */}
-      <header className="border-b border-slate-800/90 bg-slate-900/50 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <header className="border-b border-slate-200/90 bg-white/85 backdrop-blur dark:border-slate-800/90 dark:bg-slate-900/50">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-xs font-bold tracking-wide text-sky-300">
+            <span className="rounded-lg border border-sky-600/30 bg-sky-500/10 px-2.5 py-1 text-xs font-bold tracking-wide text-sky-700 dark:border-sky-500/30 dark:text-sky-300">
               ScientistShield
             </span>
-            <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-1 text-xs">
-              <span className="text-slate-400">Tenant:</span>
-              <span className="font-semibold text-white">{profile.tenant.name}</span>
+            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs dark:border-slate-800 dark:bg-slate-950/80">
+              <span className="text-slate-500 dark:text-slate-400">Tenant:</span>
+              <span className="font-semibold text-slate-900 dark:text-white">
+                {profile.tenant.name}
+              </span>
               <span className="font-mono text-[11px] text-slate-500">({profile.tenant.slug})</span>
             </div>
             {profile.subscription && (
-              <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-indigo-300">
+              <span className="rounded-full border border-indigo-600/30 bg-indigo-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:text-indigo-300">
                 {profile.subscription.plan} • {profile.subscription.status}
               </span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <ThemeToggle />
             <Link
               href="/"
-              className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-700 hover:text-white"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition hover:border-slate-400 hover:text-slate-950 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:shadow-none dark:hover:border-slate-700 dark:hover:text-white"
             >
               System Health
             </Link>
@@ -220,7 +228,7 @@ export default function DashboardPage() {
               type="button"
               onClick={handleRotateTokens}
               disabled={isRotating}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-sky-300 transition hover:border-sky-500/50 hover:bg-slate-800 disabled:opacity-50"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-sky-700 shadow-sm transition hover:border-sky-500/50 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300 dark:shadow-none dark:hover:bg-slate-800"
             >
               {isRotating ? "Rotating..." : "Rotate Session"}
             </button>
@@ -228,7 +236,7 @@ export default function DashboardPage() {
               type="button"
               onClick={handleLogout}
               disabled={isLoggingOut}
-              className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+              className="rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-500/20 disabled:opacity-50 dark:border-rose-500/30 dark:text-rose-300"
             >
               {isLoggingOut ? "Signing out..." : "Sign Out"}
             </button>
@@ -238,71 +246,81 @@ export default function DashboardPage() {
 
       <main className="mx-auto max-w-6xl px-6 py-10">
         {rotationNotice && (
-          <div className="mb-6 rounded-xl border border-emerald-500/30 bg-emerald-950/30 px-4 py-3 text-xs text-emerald-200">
+          <div className="mb-6 rounded-xl border border-emerald-500/35 bg-emerald-50 px-4 py-3 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-950/30 dark:text-emerald-200">
             {rotationNotice}
           </div>
         )}
 
         {/* Logged-in User Profile & RBAC Identity Card */}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
+        <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/60 dark:shadow-none">
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="flex items-center gap-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-sky-500/30 bg-sky-500/10 text-lg font-bold text-sky-300">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-sky-600/30 bg-sky-500/10 text-lg font-bold text-sky-700 dark:border-sky-500/30 dark:text-sky-300">
                 {initials || "SS"}
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="text-2xl font-bold text-white">{profile.displayName}</h1>
-                  <span className="rounded-md border border-sky-500/40 bg-sky-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-sky-300">
+                  <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+                    {profile.displayName}
+                  </h1>
+                  <span className="rounded-md border border-sky-600/40 bg-sky-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-sky-700 dark:border-sky-500/40 dark:text-sky-300">
                     {profile.role}
                   </span>
-                  <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-emerald-300">
+                  <span className="rounded-full border border-emerald-600/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-300">
                     {profile.status}
                   </span>
                 </div>
-                <p className="mt-1 text-sm text-slate-400">{profile.email}</p>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{profile.email}</p>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-3">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/90 px-4 py-3 dark:border-slate-800 dark:bg-slate-950/70">
                 <div className="text-[11px] uppercase tracking-wider text-slate-500">
                   Unlocked Modules
                 </div>
-                <div className="mt-1 text-xl font-bold text-emerald-300">
+                <div className="mt-1 text-xl font-bold text-emerald-700 dark:text-emerald-300">
                   {unlockedCount}{" "}
                   <span className="text-xs font-normal text-slate-500">/ {SAAS_MODULES.length}</span>
                 </div>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-3">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/90 px-4 py-3 dark:border-slate-800 dark:bg-slate-950/70">
                 <div className="text-[11px] uppercase tracking-wider text-slate-500">
                   Locked Modules
                 </div>
-                <div className="mt-1 text-xl font-bold text-amber-300">{lockedCount}</div>
+                <div className="mt-1 text-xl font-bold text-amber-700 dark:text-amber-300">
+                  {lockedCount}
+                </div>
               </div>
-              <div className="col-span-2 rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-3 sm:col-span-1">
+              <div className="col-span-2 rounded-xl border border-slate-200 bg-slate-50/90 px-4 py-3 sm:col-span-1 dark:border-slate-800 dark:bg-slate-950/70">
                 <div className="text-[11px] uppercase tracking-wider text-slate-500">
                   RBAC Roles
                 </div>
-                <div className="mt-1 font-mono text-xs font-semibold text-slate-200">
+                <div className="mt-1 font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">
                   {profile.roles.join(", ")}
                 </div>
               </div>
             </div>
           </div>
 
-          <dl className="mt-5 grid gap-3 border-t border-slate-800/80 pt-4 text-xs text-slate-400 sm:grid-cols-3">
+          <dl className="mt-5 grid gap-3 border-t border-slate-200 pt-4 text-xs text-slate-600 sm:grid-cols-3 dark:border-slate-800/80 dark:text-slate-400">
             <div>
               <dt className="text-slate-500">User ID (core.User)</dt>
-              <dd className="mt-0.5 truncate font-mono text-slate-300">{profile.id}</dd>
+              <dd className="mt-0.5 truncate font-mono text-slate-800 dark:text-slate-300">
+                {profile.id}
+              </dd>
             </div>
             <div>
               <dt className="text-slate-500">Tenant ID (core.Tenant)</dt>
-              <dd className="mt-0.5 truncate font-mono text-slate-300">{profile.tenant.id}</dd>
+              <dd className="mt-0.5 truncate font-mono text-slate-800 dark:text-slate-300">
+                {profile.tenant.id}
+              </dd>
             </div>
             <div>
               <dt className="text-slate-500">Boundary Contract</dt>
-              <dd className="mt-0.5 font-mono text-sky-300">CoreFacade + ModuleEntitlementGuard</dd>
+              <dd className="mt-0.5 font-mono text-sky-700 dark:text-sky-300">
+                CoreFacade + ModuleEntitlementGuard
+              </dd>
             </div>
           </dl>
         </section>
@@ -311,12 +329,19 @@ export default function DashboardPage() {
         <section className="mt-10">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 className="text-lg font-bold text-white">SaaS Bounded-Context Modules</h2>
-              <p className="text-xs text-slate-400">
-                Access is resolved from <code className="font-mono text-slate-300">core.ModuleEntitlement</code>{" "}
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                SaaS Bounded-Context Modules
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Access is resolved from{" "}
+                <code className="font-mono text-slate-800 dark:text-slate-300">
+                  core.ModuleEntitlement
+                </code>{" "}
                 and enforced across domain controllers via{" "}
-                <code className="font-mono text-sky-300">@RequireModule(...)</code> without cross-schema
-                foreign keys.
+                <code className="font-mono text-sky-700 dark:text-sky-300">
+                  @RequireModule(...)
+                </code>{" "}
+                without cross-schema foreign keys.
               </p>
             </div>
             <span className="font-mono text-xs text-slate-500">
@@ -343,22 +368,26 @@ export default function DashboardPage() {
                   data-entitled={isUnlocked ? "true" : "false"}
                   className={`flex flex-col justify-between rounded-2xl border p-6 transition ${
                     isUnlocked
-                      ? "border-emerald-500/30 bg-slate-900/70 shadow-lg shadow-emerald-950/10"
-                      : "border-slate-800 bg-slate-900/30 opacity-85"
+                      ? "border-emerald-500/35 bg-white shadow-md shadow-emerald-900/5 dark:border-emerald-500/30 dark:bg-slate-900/70 dark:shadow-lg dark:shadow-emerald-950/10"
+                      : "border-slate-200 bg-slate-50/80 opacity-90 dark:border-slate-800 dark:bg-slate-900/30 dark:opacity-85"
                   }`}
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <span className="font-mono text-[11px] text-sky-300">
+                        <span className="font-mono text-[11px] text-sky-700 dark:text-sky-300">
                           {catalog.schemaBadge}
                         </span>
-                        <h3 className="mt-1 text-lg font-bold text-white">{catalog.title}</h3>
-                        <p className="text-xs font-medium text-slate-400">{catalog.subtitle}</p>
+                        <h3 className="mt-1 text-lg font-bold text-slate-900 dark:text-white">
+                          {catalog.title}
+                        </h3>
+                        <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                          {catalog.subtitle}
+                        </p>
                       </div>
 
                       {isUnlocked ? (
-                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
+                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-600/35 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-500/40 dark:text-emerald-300">
                           <svg
                             aria-hidden="true"
                             viewBox="0 0 20 20"
@@ -374,7 +403,7 @@ export default function DashboardPage() {
                           Unlocked
                         </span>
                       ) : (
-                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300">
+                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-600/35 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-800 dark:border-amber-500/40 dark:text-amber-300">
                           <svg
                             aria-hidden="true"
                             viewBox="0 0 20 20"
@@ -392,7 +421,7 @@ export default function DashboardPage() {
                       )}
                     </div>
 
-                    <p className="mt-3 text-xs leading-relaxed text-slate-400">
+                    <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                       {catalog.description}
                     </p>
 
@@ -400,7 +429,7 @@ export default function DashboardPage() {
                       {catalog.capabilities.map((capability) => (
                         <li
                           key={capability}
-                          className="rounded-md border border-slate-800 bg-slate-950/70 px-2.5 py-1 text-[11px] text-slate-300"
+                          className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-700 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-300"
                         >
                           {capability}
                         </li>
@@ -408,16 +437,18 @@ export default function DashboardPage() {
                     </ul>
                   </div>
 
-                  <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-4">
-                    <div className="font-mono text-[11px] text-slate-400">
+                  <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-800/80">
+                    <div className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
                       {isUnlocked ? (
                         <span>
                           Source:{" "}
-                          <strong className="text-emerald-300">{entitlement.source}</strong> (
-                          {entitlement.scope})
+                          <strong className="text-emerald-700 dark:text-emerald-300">
+                            {entitlement.source}
+                          </strong>{" "}
+                          ({entitlement.scope})
                         </span>
                       ) : (
-                        <span className="text-amber-300/90">
+                        <span className="text-amber-800 dark:text-amber-300/90">
                           Guard: @RequireModule(&apos;{moduleKey}&apos;) &rarr; 403 Locked
                         </span>
                       )}
@@ -427,18 +458,18 @@ export default function DashboardPage() {
                       catalog.workspaceHref ? (
                         <Link
                           href={catalog.workspaceHref}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-sky-400"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-sky-500 dark:bg-sky-500 dark:text-slate-950 dark:shadow-none dark:hover:bg-sky-400"
                         >
                           {catalog.workspaceCta ?? "Open Workspace"}
                           <span aria-hidden="true">&rarr;</span>
                         </Link>
                       ) : (
-                        <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-200">
+                        <span className="rounded-lg border border-emerald-600/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-200">
                           Domain Active
                         </span>
                       )
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-400">
+                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-400">
                         Upgrade or Admin Grant Required
                       </span>
                     )}

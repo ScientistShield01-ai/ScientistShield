@@ -8,6 +8,7 @@ import {
   type FitnessLanguage,
 } from "@repo/contracts";
 import { useEffect, useState } from "react";
+import { useTheme } from "@/components/theme-provider";
 
 type AnatomyLayerMode = "muscles" | "organs" | "custom";
 
@@ -26,6 +27,9 @@ export function AnatomyVisualizer({
   anatomyImageUrl,
   language,
 }: AnatomyVisualizerProps) {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+
   const [layerMode, setLayerMode] = useState<AnatomyLayerMode>("muscles");
   const [selectedMuscle, setSelectedMuscle] = useState<CanonicalMuscleKey | null>(
     primaryMuscles[0] ?? secondaryMuscles[0] ?? null,
@@ -44,6 +48,9 @@ export function AnatomyVisualizer({
   const secondarySet = new Set(secondaryMuscles);
   const organSet = new Set(targetOrgans);
 
+  const neutralStroke = isDark ? "#334155" : "#94A3B8";
+  const shellStroke = isDark ? "#475569" : "#94A3B8";
+
   function muscleFill(key: CanonicalMuscleKey): {
     fill: string;
     stroke: string;
@@ -54,22 +61,22 @@ export function AnatomyVisualizer({
     if (primarySet.has(key)) {
       return {
         fill: "url(#gradPrimaryMuscle)",
-        stroke: isSelected ? "#FDE68A" : "#FB923C",
-        opacity: isSelected ? 1 : 0.9,
+        stroke: isSelected ? (isDark ? "#FDE68A" : "#C2410C") : "#FB923C",
+        opacity: isSelected ? 1 : 0.92,
         filter: "url(#anatomyGlow)",
       };
     }
     if (secondarySet.has(key)) {
       return {
         fill: "url(#gradSecondaryMuscle)",
-        stroke: isSelected ? "#BAE6FD" : "#38BDF8",
-        opacity: isSelected ? 0.95 : 0.8,
+        stroke: isSelected ? (isDark ? "#BAE6FD" : "#0369A1") : "#38BDF8",
+        opacity: isSelected ? 0.95 : 0.85,
       };
     }
     return {
       fill: "url(#gradNeutralTissue)",
-      stroke: "#334155",
-      opacity: 0.35,
+      stroke: neutralStroke,
+      opacity: isDark ? 0.35 : 0.45,
     };
   }
 
@@ -83,15 +90,15 @@ export function AnatomyVisualizer({
     if (organSet.has(key)) {
       return {
         fill: "url(#gradActiveOrgan)",
-        stroke: isSelected ? "#FEF08A" : "#34D399",
-        opacity: isSelected ? 1 : 0.9,
+        stroke: isSelected ? (isDark ? "#FEF08A" : "#047857") : "#34D399",
+        opacity: isSelected ? 1 : 0.92,
         filter: "url(#anatomyGlow)",
       };
     }
     return {
       fill: "url(#gradNeutralTissue)",
-      stroke: "#334155",
-      opacity: 0.25,
+      stroke: neutralStroke,
+      opacity: isDark ? 0.25 : 0.38,
     };
   }
 
@@ -102,17 +109,17 @@ export function AnatomyVisualizer({
     <section
       aria-label="2D/3D Anatomical Muscle and Organ Visualizer"
       data-testid="anatomy-visualizer"
-      className="overflow-hidden rounded-3xl border border-stone-800 bg-gradient-to-b from-stone-950 via-[#0E1520] to-stone-950 p-6 text-stone-100 shadow-2xl"
+      className="overflow-hidden rounded-3xl border border-stone-200/90 bg-gradient-to-b from-white via-stone-50/90 to-white p-6 text-stone-900 shadow-xl dark:border-stone-800 dark:from-stone-950 dark:via-[#0E1520] dark:to-stone-950 dark:text-stone-100 dark:shadow-2xl"
     >
       {/* Top Mode Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-800/80 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-4 dark:border-stone-800/80">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-widest text-teal-300">
+          <span className="text-[11px] font-bold uppercase tracking-widest text-teal-700 dark:text-teal-300">
             {language === "hi"
               ? "2D / 3D शारीरिक संरचना एवं अंग मानचित्र"
               : "2D / 3D Anatomical Muscle & Organ Map"}
           </span>
-          <h3 className="mt-0.5 text-lg font-bold text-white">
+          <h3 className="mt-0.5 text-lg font-bold text-stone-900 dark:text-white">
             {layerMode === "muscles"
               ? language === "hi"
                 ? "सक्रिय मांसपेशी समूह (Primary & Secondary)"
@@ -127,7 +134,7 @@ export function AnatomyVisualizer({
           </h3>
         </div>
 
-        <div className="inline-flex flex-wrap rounded-full border border-stone-700/80 bg-stone-900/90 p-1 text-xs font-semibold">
+        <div className="inline-flex flex-wrap rounded-full border border-stone-300 bg-stone-100 p-1 text-xs font-semibold dark:border-stone-700/80 dark:bg-stone-900/90">
           <button
             type="button"
             data-testid="anatomy-tab-muscles"
@@ -135,7 +142,7 @@ export function AnatomyVisualizer({
             className={`rounded-full px-3.5 py-1 transition ${
               layerMode === "muscles"
                 ? "bg-amber-400 text-stone-950 shadow"
-                : "text-stone-300 hover:text-white"
+                : "text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-white"
             }`}
           >
             {language === "hi" ? "मांसपेशियाँ" : "Muscles"} (
@@ -148,7 +155,7 @@ export function AnatomyVisualizer({
             className={`rounded-full px-3.5 py-1 transition ${
               layerMode === "organs"
                 ? "bg-teal-400 text-stone-950 shadow"
-                : "text-stone-300 hover:text-white"
+                : "text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-white"
             }`}
           >
             {language === "hi" ? "अंग एवं तंत्र" : "Organs & Systems"} ({targetOrgans.length})
@@ -160,7 +167,7 @@ export function AnatomyVisualizer({
               className={`rounded-full px-3.5 py-1 transition ${
                 layerMode === "custom"
                   ? "bg-sky-400 text-stone-950 shadow"
-                  : "text-stone-300 hover:text-white"
+                  : "text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-white"
               }`}
             >
               {language === "hi" ? "3D प्लेट" : "Studio Plate"}
@@ -171,7 +178,7 @@ export function AnatomyVisualizer({
 
       {/* Custom Illustration View if selected */}
       {layerMode === "custom" && anatomyImageUrl ? (
-        <div className="mt-5 flex flex-col items-center rounded-2xl border border-stone-800 bg-stone-900/60 p-4">
+        <div className="mt-5 flex flex-col items-center rounded-2xl border border-stone-200 bg-stone-50 p-4 dark:border-stone-800 dark:bg-stone-900/60">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={anatomyImageUrl}
@@ -182,21 +189,21 @@ export function AnatomyVisualizer({
       ) : (
         <>
           {/* Color Legend */}
-          <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-stone-300">
+          <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-stone-700 dark:text-stone-300">
             {layerMode === "muscles" ? (
               <>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-orange-400 shadow-[0_0_8px_#fb923c]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-orange-500 shadow-[0_0_8px_#fb923c] dark:bg-orange-400" />
                   {language === "hi" ? "प्राथमिक मांसपेशी" : "Primary Mover / Stabilizer"}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-sky-500 shadow-[0_0_8px_#38bdf8] dark:bg-sky-400" />
                   {language === "hi" ? "सहायक मांसपेशी" : "Secondary Synergist"}
                 </span>
               </>
             ) : (
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#34d399] dark:bg-emerald-400" />
                 {language === "hi"
                   ? "उद्दीप्त अंग, ग्रंथि एवं सुषुम्ना अक्ष"
                   : "Nourished Organ, Endocrine & Pranic Axis"}
@@ -205,7 +212,7 @@ export function AnatomyVisualizer({
           </div>
 
           {/* 3D-Shaded Layered SVG Body Map (Anterior + Posterior / Internal Axis) */}
-          <div className="mt-5 rounded-2xl border border-stone-800/80 bg-[radial-gradient(ellipse_at_center,_rgba(20,83,45,0.12),_rgba(12,17,28,0.95))] p-4">
+          <div className="mt-5 rounded-2xl border border-stone-200 bg-[radial-gradient(ellipse_at_center,_rgba(20,184,166,0.1),_rgba(241,245,249,0.95))] p-4 dark:border-stone-800/80 dark:bg-[radial-gradient(ellipse_at_center,_rgba(20,83,45,0.12),_rgba(12,17,28,0.95))]">
             <svg
               viewBox="0 0 420 340"
               role="img"
@@ -214,8 +221,8 @@ export function AnatomyVisualizer({
             >
               <defs>
                 <radialGradient id="gradBodyShell" cx="50%" cy="35%" r="65%">
-                  <stop offset="0%" stopColor="#1E293B" />
-                  <stop offset="100%" stopColor="#0F172A" />
+                  <stop offset="0%" stopColor={isDark ? "#1E293B" : "#F8FAFC"} />
+                  <stop offset="100%" stopColor={isDark ? "#0F172A" : "#E2E8F0"} />
                 </radialGradient>
                 <linearGradient id="gradPrimaryMuscle" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stopColor="#FDBA74" />
@@ -233,8 +240,8 @@ export function AnatomyVisualizer({
                   <stop offset="100%" stopColor="#047857" />
                 </radialGradient>
                 <linearGradient id="gradNeutralTissue" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="#334155" />
-                  <stop offset="100%" stopColor="#1E293B" />
+                  <stop offset="0%" stopColor={isDark ? "#334155" : "#CBD5E1"} />
+                  <stop offset="100%" stopColor={isDark ? "#1E293B" : "#94A3B8"} />
                 </linearGradient>
                 <filter id="anatomyGlow" x="-25%" y="-25%" width="150%" height="150%">
                   <feGaussianBlur stdDeviation="2.5" result="blur" />
@@ -253,7 +260,7 @@ export function AnatomyVisualizer({
                       x="95"
                       y="12"
                       textAnchor="middle"
-                      fill="#94A3B8"
+                      fill={isDark ? "#94A3B8" : "#475569"}
                       fontSize="9"
                       fontWeight="700"
                       letterSpacing="1"
@@ -262,12 +269,19 @@ export function AnatomyVisualizer({
                     </text>
 
                     {/* Base 3D Silhouette */}
-                    <circle cx="95" cy="36" r="16" fill="url(#gradBodyShell)" stroke="#475569" strokeWidth="1.2" />
+                    <circle
+                      cx="95"
+                      cy="36"
+                      r="16"
+                      fill="url(#gradBodyShell)"
+                      stroke={shellStroke}
+                      strokeWidth="1.2"
+                    />
                     <rect x="89" y="51" width="12" height="12" rx="4" fill="url(#gradBodyShell)" />
                     <path
                       d="M65,64 Q95,58 125,64 L120,162 Q95,168 70,162 Z"
                       fill="url(#gradBodyShell)"
-                      stroke="#475569"
+                      stroke={shellStroke}
                       strokeWidth="1.2"
                     />
 
@@ -318,9 +332,33 @@ export function AnatomyVisualizer({
                       {...muscleFill("core")}
                     >
                       <rect x="78" y="92" width="34" height="54" rx="9" strokeWidth="1.4" />
-                      <line x1="95" y1="95" x2="95" y2="143" stroke="#0F172A" strokeOpacity="0.45" strokeWidth="1.2" />
-                      <line x1="80" y1="110" x2="110" y2="110" stroke="#0F172A" strokeOpacity="0.35" strokeWidth="1" />
-                      <line x1="80" y1="126" x2="110" y2="126" stroke="#0F172A" strokeOpacity="0.35" strokeWidth="1" />
+                      <line
+                        x1="95"
+                        y1="95"
+                        x2="95"
+                        y2="143"
+                        stroke="#0F172A"
+                        strokeOpacity="0.45"
+                        strokeWidth="1.2"
+                      />
+                      <line
+                        x1="80"
+                        y1="110"
+                        x2="110"
+                        y2="110"
+                        stroke="#0F172A"
+                        strokeOpacity="0.35"
+                        strokeWidth="1"
+                      />
+                      <line
+                        x1="80"
+                        y1="126"
+                        x2="110"
+                        y2="126"
+                        stroke="#0F172A"
+                        strokeOpacity="0.35"
+                        strokeWidth="1"
+                      />
                     </g>
 
                     {/* Hip Flexors (Iliopsoas) */}
@@ -360,7 +398,7 @@ export function AnatomyVisualizer({
                       x="95"
                       y="12"
                       textAnchor="middle"
-                      fill="#94A3B8"
+                      fill={isDark ? "#94A3B8" : "#475569"}
                       fontSize="9"
                       fontWeight="700"
                       letterSpacing="1"
@@ -368,11 +406,18 @@ export function AnatomyVisualizer({
                       {language === "hi" ? "पश्च भाग (BACK)" : "POSTERIOR (BACK)"}
                     </text>
 
-                    <circle cx="95" cy="36" r="16" fill="url(#gradBodyShell)" stroke="#475569" strokeWidth="1.2" />
+                    <circle
+                      cx="95"
+                      cy="36"
+                      r="16"
+                      fill="url(#gradBodyShell)"
+                      stroke={shellStroke}
+                      strokeWidth="1.2"
+                    />
                     <path
                       d="M65,64 Q95,58 125,64 L120,162 Q95,168 70,162 Z"
                       fill="url(#gradBodyShell)"
-                      stroke="#475569"
+                      stroke={shellStroke}
                       strokeWidth="1.2"
                     />
 
@@ -472,7 +517,7 @@ export function AnatomyVisualizer({
                     x="100"
                     y="12"
                     textAnchor="middle"
-                    fill="#6EE7B7"
+                    fill={isDark ? "#6EE7B7" : "#047857"}
                     fontSize="9.5"
                     fontWeight="700"
                     letterSpacing="1"
@@ -488,18 +533,34 @@ export function AnatomyVisualizer({
                     cy="42"
                     r="21"
                     fill="url(#gradBodyShell)"
-                    stroke="#475569"
+                    stroke={shellStroke}
                     strokeWidth="1.3"
                   />
                   <rect x="92" y="62" width="16" height="16" rx="5" fill="url(#gradBodyShell)" />
                   <path
                     d="M55,80 Q100,72 145,80 L138,215 Q100,224 62,215 Z"
                     fill="url(#gradBodyShell)"
-                    stroke="#475569"
+                    stroke={shellStroke}
                     strokeWidth="1.3"
                   />
-                  <rect x="68" y="216" width="24" height="92" rx="11" fill="url(#gradBodyShell)" opacity="0.7" />
-                  <rect x="108" y="216" width="24" height="92" rx="11" fill="url(#gradBodyShell)" opacity="0.7" />
+                  <rect
+                    x="68"
+                    y="216"
+                    width="24"
+                    height="92"
+                    rx="11"
+                    fill="url(#gradBodyShell)"
+                    opacity="0.7"
+                  />
+                  <rect
+                    x="108"
+                    y="216"
+                    width="24"
+                    height="92"
+                    rx="11"
+                    fill="url(#gradBodyShell)"
+                    opacity="0.7"
+                  />
 
                   {/* Spinal Column & Sushumna Energy Axis */}
                   <g
@@ -529,7 +590,10 @@ export function AnatomyVisualizer({
                     onClick={() => setSelectedOrgan("thyroid")}
                     {...organStyle("thyroid")}
                   >
-                    <path d="M92,67 Q100,72 108,67 Q105,76 100,73 Q95,76 92,67 Z" strokeWidth="1.3" />
+                    <path
+                      d="M92,67 Q100,72 108,67 Q105,76 100,73 Q95,76 92,67 Z"
+                      strokeWidth="1.3"
+                    />
                   </g>
 
                   {/* Lungs & Respiratory System */}
@@ -576,16 +640,16 @@ export function AnatomyVisualizer({
 
           {/* Interactive Bilingual Anatomy Callout Card */}
           {layerMode === "muscles" && activeMuscleMeta && (
-            <div className="mt-4 rounded-2xl border border-amber-500/25 bg-stone-900/80 p-4">
+            <div className="mt-4 rounded-2xl border border-amber-500/30 bg-amber-50/70 p-4 dark:border-amber-500/25 dark:bg-stone-900/80">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-sm font-bold text-amber-200">
+                <h4 className="text-sm font-bold text-amber-900 dark:text-amber-200">
                   {language === "hi" ? activeMuscleMeta.labelHi : activeMuscleMeta.labelEn}
                 </h4>
                 <span
                   className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                     primarySet.has(activeMuscleMeta.key)
-                      ? "border-orange-400/40 bg-orange-500/15 text-orange-200"
-                      : "border-sky-400/40 bg-sky-500/15 text-sky-200"
+                      ? "border-orange-500/40 bg-orange-500/15 text-orange-800 dark:border-orange-400/40 dark:text-orange-200"
+                      : "border-sky-600/40 bg-sky-500/15 text-sky-800 dark:border-sky-400/40 dark:text-sky-200"
                   }`}
                 >
                   {primarySet.has(activeMuscleMeta.key)
@@ -597,23 +661,23 @@ export function AnatomyVisualizer({
                       : "Secondary Muscle"}
                 </span>
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-stone-300">
+              <p className="mt-1.5 text-xs leading-relaxed text-stone-700 dark:text-stone-300">
                 {language === "hi" ? activeMuscleMeta.roleHi : activeMuscleMeta.roleEn}
               </p>
             </div>
           )}
 
           {layerMode === "organs" && activeOrganMeta && (
-            <div className="mt-4 rounded-2xl border border-emerald-500/25 bg-stone-900/80 p-4">
+            <div className="mt-4 rounded-2xl border border-emerald-500/30 bg-emerald-50/70 p-4 dark:border-emerald-500/25 dark:bg-stone-900/80">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-sm font-bold text-emerald-200">
+                <h4 className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
                   {language === "hi" ? activeOrganMeta.labelHi : activeOrganMeta.labelEn}
                 </h4>
-                <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-200">
+                <span className="rounded-full border border-emerald-600/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:border-emerald-400/40 dark:text-emerald-200">
                   {language === "hi" ? "आंतरिक लाभ" : "Systemic Benefit"}
                 </span>
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-stone-300">
+              <p className="mt-1.5 text-xs leading-relaxed text-stone-700 dark:text-stone-300">
                 {language === "hi" ? activeOrganMeta.benefitHi : activeOrganMeta.benefitEn}
               </p>
             </div>
@@ -634,9 +698,9 @@ export function AnatomyVisualizer({
                       className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                         isSelected
                           ? isPrimary
-                            ? "border-orange-400 bg-orange-500/25 text-orange-100"
-                            : "border-sky-400 bg-sky-500/25 text-sky-100"
-                          : "border-stone-800 bg-stone-900/70 text-stone-300 hover:border-stone-600"
+                            ? "border-orange-500 bg-orange-500/20 text-orange-900 dark:border-orange-400 dark:bg-orange-500/25 dark:text-orange-100"
+                            : "border-sky-500 bg-sky-500/20 text-sky-900 dark:border-sky-400 dark:bg-sky-500/25 dark:text-sky-100"
+                          : "border-stone-300 bg-white text-stone-700 hover:border-stone-400 dark:border-stone-800 dark:bg-stone-900/70 dark:text-stone-300 dark:hover:border-stone-600"
                       }`}
                     >
                       {isPrimary ? "● " : "○ "}
@@ -654,8 +718,8 @@ export function AnatomyVisualizer({
                       onClick={() => setSelectedOrgan(key)}
                       className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                         isSelected
-                          ? "border-emerald-400 bg-emerald-500/25 text-emerald-100"
-                          : "border-stone-800 bg-stone-900/70 text-stone-300 hover:border-stone-600"
+                          ? "border-emerald-500 bg-emerald-500/20 text-emerald-900 dark:border-emerald-400 dark:bg-emerald-500/25 dark:text-emerald-100"
+                          : "border-stone-300 bg-white text-stone-700 hover:border-stone-400 dark:border-stone-800 dark:bg-stone-900/70 dark:text-stone-300 dark:hover:border-stone-600"
                       }`}
                     >
                       ✦ {language === "hi" ? meta.labelHi : meta.labelEn}
