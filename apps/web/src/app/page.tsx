@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 const BOUNDED_CONTEXT_METADATA: Record<
   BoundedContext,
-  { title: string; description: string; badge: string }
+  { title: string; description: string; badge: string; publicHref?: string; publicCta?: string }
 > = {
   core: {
     title: "Core Platform",
@@ -20,9 +20,12 @@ const BOUNDED_CONTEXT_METADATA: Record<
     badge: "Schema: core",
   },
   fitness: {
-    title: "Fitness Domain",
-    description: "Workouts, biometric telemetry, training plans, and coaching workflows.",
+    title: "Fitness Studio — Yoga, Calisthenics & Meditation",
+    description:
+      "Glo-style Hatha Yoga, Calisthenics & Pranayama progressions with a bilingual (Hindi/English) Kindle + Speechify audio reader and 2D/3D muscle & organ visualizer.",
     badge: "Schema: fitness",
+    publicHref: "/fitness",
+    publicCta: "Explore Fitness Studio →",
   },
   programming: {
     title: "Programming Domain",
@@ -159,6 +162,12 @@ export default async function SystemStatusPage() {
           </div>
           <RefreshStatusButton />
           <Link
+            href="/fitness"
+            className="rounded-lg border border-amber-500/40 bg-amber-500/15 px-3.5 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
+          >
+            Fitness Studio
+          </Link>
+          <Link
             href="/login"
             className="rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-sky-500/50 hover:text-white"
           >
@@ -198,6 +207,47 @@ pnpm dev`}
           </pre>
         </section>
       )}
+
+      {/* Featured Fitness Studio Showcase Banner */}
+      <section className="mt-8 rounded-2xl border border-amber-500/25 bg-gradient-to-br from-stone-900/90 via-slate-900/90 to-teal-950/50 p-6 shadow-xl">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-3xl">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-amber-200">
+                Featured Studio Experience
+              </span>
+              <span className="font-mono text-xs text-teal-300">
+                हिन्दी + English • Kindle &amp; Speechify Audio Reader
+              </span>
+            </div>
+            <h2 className="mt-2.5 text-2xl font-bold tracking-tight text-white">
+              Fitness Studio — Yoga, Calisthenics &amp; Meditation
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
+              Follow structured progressions from foundational primary poses to{" "}
+              <span className="font-medium text-amber-200">Salamba Shirshasana (शीर्षासन)</span> and{" "}
+              <span className="font-medium text-teal-200">Freestanding Handstands</span>—paired with
+              a distraction-free YouTube studio player, live word-by-word bilingual audio reading,
+              and an interactive 2D/3D muscle &amp; organ anatomy visualizer.
+            </p>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
+            <Link
+              href="/fitness"
+              className="rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-bold text-stone-950 transition hover:bg-amber-300"
+            >
+              Explore Public Fitness Page &rarr;
+            </Link>
+            <Link
+              href="/dashboard/fitness"
+              className="rounded-xl border border-teal-500/40 bg-teal-500/15 px-4 py-2.5 text-xs font-semibold text-teal-200 transition hover:bg-teal-500/25"
+            >
+              Launch Member Studio
+            </Link>
+          </div>
+        </div>
+      </section>
 
       {/* Core Infrastructure Health Cards */}
       <section className="mt-8">
@@ -340,7 +390,16 @@ pnpm dev`}
 
                 <div className="mt-4 flex items-center justify-between border-t border-slate-800/70 pt-3">
                   <span className="font-mono text-[11px] text-sky-300">{meta.badge}</span>
-                  <span className="text-[11px] text-slate-500">Facade Export</span>
+                  {meta.publicHref ? (
+                    <Link
+                      href={meta.publicHref}
+                      className="text-[11px] font-semibold text-amber-300 transition hover:text-amber-200"
+                    >
+                      {meta.publicCta ?? "Explore →"}
+                    </Link>
+                  ) : (
+                    <span className="text-[11px] text-slate-500">Facade Export</span>
+                  )}
                 </div>
               </div>
             );

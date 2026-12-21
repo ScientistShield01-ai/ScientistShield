@@ -29,14 +29,18 @@ const DOMAIN_MODULE_CATALOG: Record<
   }
 > = {
   fitness: {
-    title: "Fitness & Biometrics",
-    subtitle: "Workouts, Telemetry & Coaching",
+    title: "Fitness Studio — Yoga, Calisthenics & Meditation",
+    subtitle: "Hatha Progressions, Bilingual Kindle/Speechify Reader & 2D/3D Anatomy",
     description:
-      "Track structured workout sessions, physiological metrics, and periodized training plans inside the isolated fitness PostgreSQL schema.",
+      "Master structured Hatha Yoga asanas (Primary Pose to Shirshasana), Calisthenics skills, and Pranayama/Dhyana meditation with live Hindi/English audio-highlighted reading and anatomical visualization.",
     schemaBadge: "Schema: fitness",
-    capabilities: ["Workout session telemetry", "Training load analytics", "Coaching progressions"],
+    capabilities: [
+      "Hatha Yoga & Calisthenics skill trees",
+      "Hindi/English Kindle + Speechify reader",
+      "2D/3D muscle & organ visualizer",
+    ],
     workspaceHref: "/dashboard/fitness",
-    workspaceCta: "Open Fitness Workspace",
+    workspaceCta: "Open Fitness Studio",
   },
   programming: {
     title: "Programming & Sandboxes",

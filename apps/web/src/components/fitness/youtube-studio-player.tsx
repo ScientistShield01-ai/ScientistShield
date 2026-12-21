@@ -1,0 +1,124 @@
+"use client";
+
+import type { FitnessDiscipline, FitnessLanguage } from "@repo/contracts";
+import { useState } from "react";
+
+interface YoutubeStudioPlayerProps {
+  youtubeVideoId: string;
+  title: string;
+  sanskritOrAltName?: string | null;
+  discipline: FitnessDiscipline;
+  style: string;
+  durationMinutes: number;
+  isTheaterMode: boolean;
+  onToggleTheaterMode: () => void;
+  language: FitnessLanguage;
+}
+
+const DISCIPLINE_BADGE_MAP: Record<
+  FitnessDiscipline,
+  { en: string; hi: string; classes: string }
+> = {
+  YOGA: {
+    en: "Hatha & Asana Studio",
+    hi: "हठ योग साधना",
+    classes: "border-amber-400/35 bg-amber-500/15 text-amber-200",
+  },
+  CALISTHENICS: {
+    en: "Calisthenics Skill Lab",
+    hi: "कैलिस्थेनिक्स कौशल",
+    classes: "border-teal-400/35 bg-teal-500/15 text-teal-200",
+  },
+  MEDITATION: {
+    en: "Pranayama & Dhyana",
+    hi: "प्राणायाम एवं ध्यान",
+    classes: "border-indigo-400/35 bg-indigo-500/15 text-indigo-200",
+  },
+};
+
+export function YoutubeStudioPlayer({
+  youtubeVideoId,
+  title,
+  sanskritOrAltName,
+  discipline,
+  style,
+  durationMinutes,
+  isTheaterMode,
+  onToggleTheaterMode,
+  language,
+}: YoutubeStudioPlayerProps) {
+  const [autoplay, setAutoplay] = useState(false);
+
+  const badge = DISCIPLINE_BADGE_MAP[discipline];
+  const embedSrc = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(
+    youtubeVideoId,
+  )}?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3${autoplay ? "&autoplay=1" : ""}`;
+
+  return (
+    <section
+      aria-label="Studio Video Player"
+      className="overflow-hidden rounded-3xl border border-stone-800/90 bg-stone-950/90 shadow-2xl"
+    >
+      {/* Top Editorial Studio Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-800/80 bg-stone-900/70 px-5 py-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span
+            className={`rounded-full border px-3 py-0.5 text-[11px] font-semibold tracking-wide ${badge.classes}`}
+          >
+            {language === "hi" ? badge.hi : badge.en}
+          </span>
+          <span className="text-xs font-medium text-stone-300">{style}</span>
+          <span className="text-stone-600">•</span>
+          <span className="font-mono text-xs text-stone-400">
+            {durationMinutes} {language === "hi" ? "मिनट" : "min"}
+          </span>
+          {sanskritOrAltName && (
+            <span className="hidden truncate text-xs text-amber-200/85 md:inline">
+              — {sanskritOrAltName}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-700/80 bg-stone-950/80 px-3 py-1 text-[11px] font-medium text-stone-300 transition hover:border-stone-600">
+            <input
+              type="checkbox"
+              checked={autoplay}
+              onChange={(e) => setAutoplay(e.target.checked)}
+              className="h-3 w-3 rounded border-stone-600 bg-stone-900 text-amber-400 focus:ring-0"
+            />
+            {language === "hi" ? "ऑटो-प्ले" : "Autoplay"}
+          </label>
+
+          <button
+            type="button"
+            onClick={onToggleTheaterMode}
+            className="inline-flex items-center gap-1.5 rounded-full border border-stone-700/80 bg-stone-950/80 px-3 py-1 text-[11px] font-semibold text-stone-200 transition hover:border-amber-400/50 hover:text-amber-200"
+          >
+            {isTheaterMode
+              ? language === "hi"
+                ? "स्प्लिट स्टूडियो व्यू"
+                : "Split Reader View"
+              : language === "hi"
+                ? "थिएटर वाइड व्यू"
+                : "Theater View"}
+          </button>
+        </div>
+      </div>
+
+      {/* Clean Distraction-Free 16:9 YouTube IFrame */}
+      <div className="relative aspect-video w-full bg-black">
+        <iframe
+          key={`${youtubeVideoId}-${autoplay ? "auto" : "manual"}`}
+          src={embedSrc}
+          title={title}
+          loading="lazy"
+          referrerPolicy="strict-origin-when-cross-origin"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowFullScreen
+          className="h-full w-full border-0"
+        />
+      </div>
+    </section>
+  );
+}

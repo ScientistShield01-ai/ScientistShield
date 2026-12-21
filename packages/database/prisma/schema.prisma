@@ -202,90 +202,125 @@ model ModuleEntitlement {
 }
 
 // ----------------------------------------------------------------------------
-// Schema: fitness (Workouts, biometric logs, training plans)
+// Schema: fitness (Fitness Studio — Yoga, Calisthenics & Meditation)
 // ----------------------------------------------------------------------------
 
-enum TrainingDifficulty {
+enum FitnessDiscipline {
+  YOGA
+  CALISTHENICS
+  MEDITATION
+
+  @@schema("fitness")
+}
+
+enum FitnessDifficulty {
   BEGINNER
   INTERMEDIATE
   ADVANCED
-  ELITE
 
   @@schema("fitness")
 }
 
-enum WorkoutActivityType {
-  STRENGTH
-  CARDIO
-  HIIT
-  MOBILITY
-  RUNNING
-  CYCLING
-  SWIMMING
-  RECOVERY
+enum FitnessMasteryStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  MASTERED
 
   @@schema("fitness")
 }
 
-model TrainingPlan {
-  id            String             @id @default(uuid()) @db.Uuid
-  // Opaque cross-schema references to core.Tenant and core.User (NO @relation)
-  tenantId      String             @db.Uuid
-  userId        String             @db.Uuid
-  title         String
-  goal          String
-  difficulty    TrainingDifficulty @default(INTERMEDIATE)
-  durationWeeks Int
-  isActive      Boolean            @default(true)
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
+model FitnessPath {
+  id             String            @id @default(uuid()) @db.Uuid
+  // Nullable opaque cross-schema reference to core.Tenant (`null` = global platform catalog; NO @relation)
+  tenantId       String?           @db.Uuid
+  slug           String
+  discipline     FitnessDiscipline
+  style          String
+  difficulty     FitnessDifficulty @default(BEGINNER)
+  titleEn        String
+  titleHi        String
+  descriptionEn  String
+  descriptionHi  String
+  coverImageUrl  String?
+  estimatedWeeks Int               @default(4)
+  isPublished    Boolean           @default(true)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
 
   // Intra-schema relation strictly within `fitness` schema
-  sessions WorkoutSession[]
+  lessons FitnessLesson[]
 
-  @@index([tenantId, userId, isActive])
-  @@index([tenantId, userId, createdAt])
+  @@index([tenantId, discipline, isPublished])
+  @@index([slug])
   @@schema("fitness")
 }
 
-model WorkoutSession {
-  id                String              @id @default(uuid()) @db.Uuid
+model FitnessLesson {
+  id                     String            @id @default(uuid()) @db.Uuid
+  // Nullable opaque cross-schema reference to core.Tenant (`null` = global platform catalog; NO @relation)
+  tenantId               String?           @db.Uuid
+  pathId                 String?           @db.Uuid
+  primaryPrerequisiteId  String?           @db.Uuid
+  stepOrder              Int               @default(1)
+  slug                   String
+  discipline             FitnessDiscipline
+  style                  String
+  category               String
+  difficulty             FitnessDifficulty @default(BEGINNER)
+  durationMinutes        Int
+  sanskritOrAltName      String?
+  titleEn                String
+  titleHi                String
+  subtitleEn             String
+  subtitleHi             String
+  youtubeVideoId         String
+  anatomyImageUrl        String?
+  targetMusclesPrimary   Json
+  targetMusclesSecondary Json
+  targetOrgans           Json
+  readerSectionsEn       Json
+  readerSectionsHi       Json
+  audioUrlEn             String?
+  audioUrlHi             String?
+  isPublished            Boolean           @default(true)
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+
+  // Intra-schema relations strictly within `fitness` schema
+  path                FitnessPath?            @relation(fields: [pathId], references: [id], onDelete: SetNull)
+  primaryPrerequisite FitnessLesson?          @relation("FitnessLessonPrerequisite", fields: [primaryPrerequisiteId], references: [id], onDelete: SetNull)
+  dependentLessons    FitnessLesson[]         @relation("FitnessLessonPrerequisite")
+  progressLogs        FitnessLessonProgress[]
+
+  @@index([tenantId, discipline, isPublished])
+  @@index([pathId, stepOrder])
+  @@index([primaryPrerequisiteId])
+  @@index([slug])
+  @@schema("fitness")
+}
+
+model FitnessLessonProgress {
+  id                   String               @id @default(uuid()) @db.Uuid
   // Opaque cross-schema references to core.Tenant and core.User (NO @relation)
-  tenantId          String              @db.Uuid
-  userId            String              @db.Uuid
-  planId            String?             @db.Uuid
-  title             String
-  activityType      WorkoutActivityType @default(STRENGTH)
-  durationMinutes   Int
-  caloriesBurned    Int?
-  perceivedExertion Int?
-  notes             String?
-  performedAt       DateTime            @default(now())
-  createdAt         DateTime            @default(now())
-  updatedAt         DateTime            @updatedAt
+  tenantId             String               @db.Uuid
+  userId               String               @db.Uuid
+  lessonId             String               @db.Uuid
+  status               FitnessMasteryStatus @default(IN_PROGRESS)
+  practiceCount        Int                  @default(1)
+  totalPracticeMinutes Int                  @default(0)
+  preferredLanguage    String               @default("hi")
+  notes                String?
+  lastPracticedAt      DateTime             @default(now())
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
 
   // Intra-schema relation strictly within `fitness` schema
-  plan TrainingPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  lesson FitnessLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
 
-  @@index([tenantId, userId, performedAt])
-  @@index([planId])
-  @@schema("fitness")
-}
-
-model BiometricLog {
-  id               String   @id @default(uuid()) @db.Uuid
-  // Opaque cross-schema references to core.Tenant and core.User (NO @relation)
-  tenantId         String   @db.Uuid
-  userId           String   @db.Uuid
-  weightKg         Float?
-  restingHeartRate Int?
-  sleepHours       Float?
-  readinessScore   Int
-  recordedAt       DateTime @default(now())
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-
-  @@index([tenantId, userId, recordedAt])
+  @@unique([tenantId, userId, lessonId])
+  @@index([tenantId, userId, status])
+  @@index([tenantId, userId, lastPracticedAt])
+  @@index([lessonId])
   @@schema("fitness")
 }
 

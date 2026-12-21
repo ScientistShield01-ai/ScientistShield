@@ -1,29 +1,41 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from "@nestjs/common";
 import {
-  CreateBiometricLogRequestSchema,
-  CreateTrainingPlanRequestSchema,
-  CreateWorkoutSessionRequestSchema,
+  AdminCreateFitnessLessonRequestSchema,
+  AdminCreateFitnessPathRequestSchema,
+  AdminUpdateFitnessLessonRequestSchema,
+  AdminUpdateFitnessPathRequestSchema,
+  FitnessCatalogFilterQuerySchema,
+  UpsertFitnessLessonProgressRequestSchema,
   createSuccessResponse,
+  type AdminDeleteFitnessEntityResponse,
   type ApiSuccessResponse,
-  type BiometricLogListResponse,
-  type BiometricLogSummary,
-  type FitnessDashboardSummary,
-  type ParsedCreateBiometricLogRequest,
-  type ParsedCreateTrainingPlanRequest,
-  type ParsedCreateWorkoutSessionRequest,
-  type TrainingPlanListResponse,
-  type TrainingPlanSummary,
-  type WorkoutSessionListResponse,
-  type WorkoutSessionSummary,
+  type FitnessCatalogFilterQuery,
+  type FitnessLessonDetail,
+  type FitnessLessonListResponse,
+  type FitnessOverviewResponse,
+  type FitnessPathListResponse,
+  type FitnessPathSummary,
+  type FitnessPublicShowcaseResponse,
+  type ParsedAdminCreateFitnessLessonRequest,
+  type ParsedAdminCreateFitnessPathRequest,
+  type ParsedAdminUpdateFitnessLessonRequest,
+  type ParsedAdminUpdateFitnessPathRequest,
+  type ParsedUpsertFitnessLessonProgressRequest,
+  type UpsertFitnessLessonProgressResponse,
 } from "@repo/contracts";
 import type { Request } from "express";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
@@ -31,95 +43,188 @@ import {
   CurrentUser,
   JwtAuthGuard,
   ModuleEntitlementGuard,
+  Public,
   RequireModule,
+  Roles,
+  RolesGuard,
   type AuthenticatedRequestUser,
 } from "../core";
 import { FitnessService } from "./fitness.service";
 
 /**
- * Protected HTTP controller for the `fitness` bounded context (`/api/v1/fitness/*`).
+ * HTTP controller for the `fitness` bounded context (`/api/v1/fitness/*`)
+ * — "Fitness Studio — Yoga, Calisthenics & Meditation".
  *
  * SECURITY & ARCHITECTURE BOUNDARIES (AGENTS.md Rule 2):
  * - Guards and decorators imported strictly from `../core` public barrel exports.
- * - Requires authenticated JWT + active `'fitness'` module entitlement (`403` otherwise).
- * - All operations strictly scoped to the authenticated user's `{ tenantId, userId }`.
+ * - `GET /fitness/public-showcase` is `@Public()` and returns only global (`tenantId: null`)
+ *   published showcase items with zero private tenant/user records.
+ * - Workspace routes enforce `JwtAuthGuard` + `ModuleEntitlementGuard` (`@RequireModule('fitness')`).
+ * - Admin Content Studio routes additionally enforce `RolesGuard` + `@Roles('OWNER', 'ADMIN')`.
  */
 @Controller("fitness")
-@UseGuards(JwtAuthGuard, ModuleEntitlementGuard)
+@UseGuards(JwtAuthGuard, ModuleEntitlementGuard, RolesGuard)
 @RequireModule("fitness")
 export class FitnessController {
   constructor(private readonly fitnessService: FitnessService) {}
 
-  @Get("summary")
-  async getSummary(
-    @CurrentUser() principal: AuthenticatedRequestUser,
+  // ==========================================================================
+  // Public Showcase Route (Read-Only Global Seeded Catalog)
+  // ==========================================================================
+
+  @Public()
+  @Get("public-showcase")
+  async getPublicShowcase(
     @Req() req: Request,
-  ): Promise<ApiSuccessResponse<FitnessDashboardSummary>> {
-    const summary = await this.fitnessService.getDashboardSummary(principal);
-    return createSuccessResponse(summary, extractRequestId(req));
+  ): Promise<ApiSuccessResponse<FitnessPublicShowcaseResponse>> {
+    const showcase = await this.fitnessService.getPublicShowcase();
+    return createSuccessResponse(showcase, extractRequestId(req));
   }
 
-  @Get("plans")
-  async listPlans(
+  // ==========================================================================
+  // Entitled Workspace Routes (`@RequireModule('fitness')`)
+  // ==========================================================================
+
+  @Get("overview")
+  async getOverview(
     @CurrentUser() principal: AuthenticatedRequestUser,
     @Req() req: Request,
-  ): Promise<ApiSuccessResponse<TrainingPlanListResponse>> {
-    const result = await this.fitnessService.listTrainingPlans(principal);
+  ): Promise<ApiSuccessResponse<FitnessOverviewResponse>> {
+    const overview = await this.fitnessService.getOverview(principal);
+    return createSuccessResponse(overview, extractRequestId(req));
+  }
+
+  @Get("paths")
+  async listPaths(
+    @CurrentUser() principal: AuthenticatedRequestUser,
+    @Query(new ZodValidationPipe(FitnessCatalogFilterQuerySchema))
+    query: FitnessCatalogFilterQuery,
+    @Req() req: Request,
+  ): Promise<ApiSuccessResponse<FitnessPathListResponse>> {
+    const result = await this.fitnessService.listPaths(principal, query);
     return createSuccessResponse(result, extractRequestId(req));
   }
 
-  @Post("plans")
-  @HttpCode(HttpStatus.CREATED)
-  async createPlan(
+  @Get("paths/:idOrSlug")
+  async getPathDetail(
     @CurrentUser() principal: AuthenticatedRequestUser,
-    @Body(new ZodValidationPipe(CreateTrainingPlanRequestSchema))
-    body: ParsedCreateTrainingPlanRequest,
+    @Param("idOrSlug") idOrSlug: string,
     @Req() req: Request,
-  ): Promise<ApiSuccessResponse<TrainingPlanSummary>> {
-    const created = await this.fitnessService.createTrainingPlan(principal, body);
-    return createSuccessResponse(created, extractRequestId(req));
+  ): Promise<ApiSuccessResponse<FitnessPathSummary>> {
+    const path = await this.fitnessService.getPathDetail(principal, idOrSlug);
+    return createSuccessResponse(path, extractRequestId(req));
   }
 
-  @Get("workouts")
-  async listWorkouts(
+  @Get("lessons")
+  async listLessons(
     @CurrentUser() principal: AuthenticatedRequestUser,
+    @Query(new ZodValidationPipe(FitnessCatalogFilterQuerySchema))
+    query: FitnessCatalogFilterQuery,
     @Req() req: Request,
-  ): Promise<ApiSuccessResponse<WorkoutSessionListResponse>> {
-    const result = await this.fitnessService.listWorkoutSessions(principal);
+  ): Promise<ApiSuccessResponse<FitnessLessonListResponse>> {
+    const result = await this.fitnessService.listLessons(principal, query);
     return createSuccessResponse(result, extractRequestId(req));
   }
 
-  @Post("workouts")
-  @HttpCode(HttpStatus.CREATED)
-  async createWorkout(
+  @Get("lessons/:idOrSlug")
+  async getLessonDetail(
     @CurrentUser() principal: AuthenticatedRequestUser,
-    @Body(new ZodValidationPipe(CreateWorkoutSessionRequestSchema))
-    body: ParsedCreateWorkoutSessionRequest,
+    @Param("idOrSlug") idOrSlug: string,
     @Req() req: Request,
-  ): Promise<ApiSuccessResponse<WorkoutSessionSummary>> {
-    const created = await this.fitnessService.createWorkoutSession(principal, body);
+  ): Promise<ApiSuccessResponse<FitnessLessonDetail>> {
+    const lesson = await this.fitnessService.getLessonDetail(principal, idOrSlug);
+    return createSuccessResponse(lesson, extractRequestId(req));
+  }
+
+  @Post("lessons/:id/progress")
+  @HttpCode(HttpStatus.OK)
+  async upsertLessonProgress(
+    @CurrentUser() principal: AuthenticatedRequestUser,
+    @Param("id", ParseUUIDPipe) lessonId: string,
+    @Body(new ZodValidationPipe(UpsertFitnessLessonProgressRequestSchema))
+    body: ParsedUpsertFitnessLessonProgressRequest,
+    @Req() req: Request,
+  ): Promise<ApiSuccessResponse<UpsertFitnessLessonProgressResponse>> {
+    const updated = await this.fitnessService.upsertLessonProgress(principal, lessonId, body);
+    return createSuccessResponse(updated, extractRequestId(req));
+  }
+
+  // ==========================================================================
+  // Admin Content Studio Routes (`@Roles('OWNER', 'ADMIN')`)
+  // ==========================================================================
+
+  @Post("admin/paths")
+  @Roles("OWNER", "ADMIN")
+  @HttpCode(HttpStatus.CREATED)
+  async adminCreatePath(
+    @CurrentUser() principal: AuthenticatedRequestUser,
+    @Body(new ZodValidationPipe(AdminCreateFitnessPathRequestSchema))
+    body: ParsedAdminCreateFitnessPathRequest,
+    @Req() req: Request,
+  ): Promise<ApiSuccessResponse<FitnessPathSummary>> {
+    const created = await this.fitnessService.adminCreatePath(principal, body);
     return createSuccessResponse(created, extractRequestId(req));
   }
 
-  @Get("biometrics")
-  async listBiometrics(
+  @Patch("admin/paths/:id")
+  @Roles("OWNER", "ADMIN")
+  async adminUpdatePath(
     @CurrentUser() principal: AuthenticatedRequestUser,
+    @Param("id", ParseUUIDPipe) pathId: string,
+    @Body(new ZodValidationPipe(AdminUpdateFitnessPathRequestSchema))
+    body: ParsedAdminUpdateFitnessPathRequest,
     @Req() req: Request,
-  ): Promise<ApiSuccessResponse<BiometricLogListResponse>> {
-    const result = await this.fitnessService.listBiometricLogs(principal);
-    return createSuccessResponse(result, extractRequestId(req));
+  ): Promise<ApiSuccessResponse<FitnessPathSummary>> {
+    const updated = await this.fitnessService.adminUpdatePath(principal, pathId, body);
+    return createSuccessResponse(updated, extractRequestId(req));
   }
 
-  @Post("biometrics")
-  @HttpCode(HttpStatus.CREATED)
-  async createBiometric(
+  @Delete("admin/paths/:id")
+  @Roles("OWNER", "ADMIN")
+  async adminDeletePath(
     @CurrentUser() principal: AuthenticatedRequestUser,
-    @Body(new ZodValidationPipe(CreateBiometricLogRequestSchema))
-    body: ParsedCreateBiometricLogRequest,
+    @Param("id", ParseUUIDPipe) pathId: string,
     @Req() req: Request,
-  ): Promise<ApiSuccessResponse<BiometricLogSummary>> {
-    const created = await this.fitnessService.createBiometricLog(principal, body);
+  ): Promise<ApiSuccessResponse<AdminDeleteFitnessEntityResponse>> {
+    const deleted = await this.fitnessService.adminDeletePath(principal, pathId);
+    return createSuccessResponse(deleted, extractRequestId(req));
+  }
+
+  @Post("admin/lessons")
+  @Roles("OWNER", "ADMIN")
+  @HttpCode(HttpStatus.CREATED)
+  async adminCreateLesson(
+    @CurrentUser() principal: AuthenticatedRequestUser,
+    @Body(new ZodValidationPipe(AdminCreateFitnessLessonRequestSchema))
+    body: ParsedAdminCreateFitnessLessonRequest,
+    @Req() req: Request,
+  ): Promise<ApiSuccessResponse<FitnessLessonDetail>> {
+    const created = await this.fitnessService.adminCreateLesson(principal, body);
     return createSuccessResponse(created, extractRequestId(req));
+  }
+
+  @Patch("admin/lessons/:id")
+  @Roles("OWNER", "ADMIN")
+  async adminUpdateLesson(
+    @CurrentUser() principal: AuthenticatedRequestUser,
+    @Param("id", ParseUUIDPipe) lessonId: string,
+    @Body(new ZodValidationPipe(AdminUpdateFitnessLessonRequestSchema))
+    body: ParsedAdminUpdateFitnessLessonRequest,
+    @Req() req: Request,
+  ): Promise<ApiSuccessResponse<FitnessLessonDetail>> {
+    const updated = await this.fitnessService.adminUpdateLesson(principal, lessonId, body);
+    return createSuccessResponse(updated, extractRequestId(req));
+  }
+
+  @Delete("admin/lessons/:id")
+  @Roles("OWNER", "ADMIN")
+  async adminDeleteLesson(
+    @CurrentUser() principal: AuthenticatedRequestUser,
+    @Param("id", ParseUUIDPipe) lessonId: string,
+    @Req() req: Request,
+  ): Promise<ApiSuccessResponse<AdminDeleteFitnessEntityResponse>> {
+    const deleted = await this.fitnessService.adminDeleteLesson(principal, lessonId);
+    return createSuccessResponse(deleted, extractRequestId(req));
   }
 }
 

@@ -1,5 +1,8 @@
 import { Injectable } from "@nestjs/common";
-import type { FitnessDashboardSummary } from "@repo/contracts";
+import type {
+  FitnessOverviewResponse,
+  FitnessPublicShowcaseResponse,
+} from "@repo/contracts";
 import { FitnessService } from "./fitness.service";
 
 /**
@@ -13,10 +16,14 @@ export class FitnessFacade {
 
   constructor(private readonly fitnessService: FitnessService) {}
 
-  async getUserDashboardSummary(scope: {
+  async getUserOverview(scope: {
     tenantId: string;
     userId: string;
-  }): Promise<FitnessDashboardSummary> {
-    return this.fitnessService.getDashboardSummaryForScope(scope.tenantId, scope.userId);
+  }): Promise<FitnessOverviewResponse> {
+    return this.fitnessService.getOverviewForScope(scope.tenantId, scope.userId);
+  }
+
+  async getPublicShowcase(): Promise<FitnessPublicShowcaseResponse> {
+    return this.fitnessService.getPublicShowcase();
   }
 }
