@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type {
   FitnessOverviewResponse,
+  FitnessPathSummary,
   FitnessPublicShowcaseResponse,
 } from "@repo/contracts";
 import { FitnessService } from "./fitness.service";
@@ -25,5 +26,10 @@ export class FitnessFacade {
 
   async getPublicShowcase(): Promise<FitnessPublicShowcaseResponse> {
     return this.fitnessService.getPublicShowcase();
+  }
+
+  async getGlobalCurriculumStages(): Promise<FitnessPathSummary[]> {
+    const showcase = await this.fitnessService.getPublicShowcase();
+    return showcase.paths;
   }
 }

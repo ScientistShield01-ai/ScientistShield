@@ -1,9 +1,12 @@
 "use client";
 
 import {
+  CANONICAL_CHAKRA_CATALOG,
+  CANONICAL_CHAKRA_KEYS,
   CANONICAL_MUSCLE_CATALOG,
   CANONICAL_MUSCLE_KEYS,
   FITNESS_DIFFICULTIES,
+  type CanonicalChakraKey,
   type CanonicalMuscleKey,
   type FitnessDifficulty,
   type FitnessDiscipline,
@@ -136,7 +139,7 @@ export function GloBrandMark({ onClick }: { onClick?: () => void }) {
       <button
         type="button"
         onClick={onClick}
-        className="group inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 rounded-full"
+        className="group inline-flex items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400"
       >
         {content}
       </button>
@@ -228,35 +231,48 @@ export function EditorialYoutubePoster({
 // 3. Glo.com Centered Search Bar & Horizontal Pill Filter Row
 // ============================================================================
 
+export type GloPracticeCluster =
+  | "ALL"
+  | "PAWANMUKTASANA"
+  | "PRANAYAMA"
+  | "BANDHA_MUDRA"
+  | "INVERSIONS";
+
 export interface GloFilterState {
   searchQuery: string;
   discipline: FitnessDiscipline | "ALL";
+  stageNumber: number | "ALL";
+  practiceCluster: GloPracticeCluster;
   style: string;
   difficulty: FitnessDifficulty | "ALL";
   category: string;
   muscle: CanonicalMuscleKey | "ALL";
-  pranayamaOnly: boolean;
+  chakra: CanonicalChakraKey | "ALL";
 }
 
 export const INITIAL_GLO_FILTER_STATE: GloFilterState = {
   searchQuery: "",
   discipline: "ALL",
+  stageNumber: "ALL",
+  practiceCluster: "ALL",
   style: "ALL",
   difficulty: "ALL",
   category: "ALL",
   muscle: "ALL",
-  pranayamaOnly: false,
+  chakra: "ALL",
 };
 
 export function hasActiveGloFilters(filters: GloFilterState): boolean {
   return (
     filters.searchQuery.trim().length > 0 ||
     filters.discipline !== "ALL" ||
+    filters.stageNumber !== "ALL" ||
+    filters.practiceCluster !== "ALL" ||
     filters.style !== "ALL" ||
     filters.difficulty !== "ALL" ||
     filters.category !== "ALL" ||
     filters.muscle !== "ALL" ||
-    filters.pranayamaOnly
+    filters.chakra !== "ALL"
   );
 }
 
@@ -266,7 +282,37 @@ export function countPopoverFilters(filters: GloFilterState): number {
   if (filters.style !== "ALL") count += 1;
   if (filters.category !== "ALL") count += 1;
   if (filters.muscle !== "ALL") count += 1;
+  if (filters.chakra !== "ALL") count += 1;
   return count;
+}
+
+function matchesPracticeCluster(
+  lesson: Pick<FitnessLessonCard, "practiceGroup" | "style" | "category" | "titleEn">,
+  cluster: GloPracticeCluster,
+): boolean {
+  if (cluster === "ALL") return true;
+  const hay = `${lesson.practiceGroup} ${lesson.style} ${lesson.category} ${lesson.titleEn}`.toLowerCase();
+
+  switch (cluster) {
+    case "PAWANMUKTASANA":
+      return hay.includes("pawanmuktasana") || hay.includes("shakti bandha");
+    case "PRANAYAMA":
+      return (
+        hay.includes("pranayama") ||
+        hay.includes("breath") ||
+        hay.includes("kumbhaka")
+      );
+    case "BANDHA_MUDRA":
+      return hay.includes("bandha") || hay.includes("mudra");
+    case "INVERSIONS":
+      return (
+        hay.includes("inversion") ||
+        hay.includes("inverted") ||
+        hay.includes("sirshasana") ||
+        hay.includes("sarvangasana") ||
+        hay.includes("handstand")
+      );
+  }
 }
 
 export function filterGloLessons(
@@ -279,12 +325,14 @@ export function filterGloLessons(
     if (filters.discipline !== "ALL" && lesson.discipline !== filters.discipline) {
       return false;
     }
-    if (filters.pranayamaOnly) {
-      const isPranayama =
-        lesson.style.toLowerCase().includes("pranayama") ||
-        lesson.category.toLowerCase().includes("breathwork") ||
-        lesson.titleEn.toLowerCase().includes("pranayama");
-      if (!isPranayama) return false;
+    if (
+      filters.stageNumber !== "ALL" &&
+      lesson.pathStageNumber !== filters.stageNumber
+    ) {
+      return false;
+    }
+    if (!matchesPracticeCluster(lesson, filters.practiceCluster)) {
+      return false;
     }
     if (filters.style !== "ALL" && lesson.style.toLowerCase() !== filters.style.toLowerCase()) {
       return false;
@@ -305,15 +353,20 @@ export function filterGloLessons(
     ) {
       return false;
     }
+    if (filters.chakra !== "ALL" && !lesson.targetChakras.includes(filters.chakra)) {
+      return false;
+    }
     if (q) {
       const hay = [
         lesson.titleEn,
         lesson.subtitleEn,
         lesson.sanskritOrAltName ?? "",
+        lesson.practiceGroup,
         lesson.style,
         lesson.category,
         lesson.discipline,
         lesson.pathTitleEn ?? "",
+        ...lesson.targetChakras,
       ]
         .join(" ")
         .toLowerCase();
@@ -335,16 +388,14 @@ export function filterGloPaths(
     if (filters.discipline !== "ALL" && path.discipline !== filters.discipline) {
       return false;
     }
-    if (filters.pranayamaOnly) {
-      const matchesPranayama =
-        path.style.toLowerCase().includes("pranayama") ||
-        path.titleEn.toLowerCase().includes("pranayama") ||
-        path.steps.some(
-          (s) =>
-            s.style.toLowerCase().includes("pranayama") ||
-            s.category.toLowerCase().includes("breathwork"),
-        );
-      if (!matchesPranayama) return false;
+    if (filters.stageNumber !== "ALL" && path.stageNumber !== filters.stageNumber) {
+      return false;
+    }
+    if (
+      filters.practiceCluster !== "ALL" &&
+      !path.steps.some((step) => matchesPracticeCluster(step, filters.practiceCluster))
+    ) {
+      return false;
     }
     if (
       filters.style !== "ALL" &&
@@ -376,13 +427,26 @@ export function filterGloPaths(
     ) {
       return false;
     }
+    if (
+      filters.chakra !== "ALL" &&
+      !path.steps.some((s) => s.targetChakras.includes(filters.chakra as CanonicalChakraKey))
+    ) {
+      return false;
+    }
     if (q) {
       const hay = [
         path.titleEn,
         path.descriptionEn,
+        path.pedagogicalFocusEn ?? "",
         path.style,
         path.discipline,
-        ...path.steps.flatMap((s) => [s.titleEn, s.sanskritOrAltName ?? "", s.category]),
+        `stage ${path.stageNumber}`,
+        ...path.steps.flatMap((s) => [
+          s.titleEn,
+          s.sanskritOrAltName ?? "",
+          s.practiceGroup,
+          s.category,
+        ]),
       ]
         .join(" ")
         .toLowerCase();
@@ -440,24 +504,19 @@ export function GloSearchHero({
     "border-stone-900 bg-stone-900 text-white shadow-sm dark:border-white dark:bg-white dark:text-stone-950";
 
   const isYogaActive =
-    filters.discipline === "YOGA" &&
-    filters.style === "ALL" &&
-    filters.category === "ALL" &&
-    !filters.pranayamaOnly;
+    filters.discipline === "YOGA" && filters.practiceCluster === "ALL";
   const isCalisthenicsActive = filters.discipline === "CALISTHENICS";
-  const isMeditationActive = filters.discipline === "MEDITATION" && !filters.pranayamaOnly;
-  const isHathaActive = filters.style.toLowerCase() === "hatha";
-  const isInversionsActive = filters.category.toLowerCase() === "inversions";
-  const isPranayamaActive = filters.pranayamaOnly;
+  const isMeditationActive =
+    filters.discipline === "MEDITATION" && filters.practiceCluster === "ALL";
 
   return (
     <section
       aria-label="Search classes and guided programs"
-      className="border-b border-stone-200/75 bg-[#F3F1EC]/85 px-6 py-10 sm:py-12 dark:border-stone-800/80 dark:bg-[#10141C]"
+      className="border-b border-stone-200/75 bg-[#F3F1EC]/85 px-6 py-10 sm:py-11 dark:border-stone-800/80 dark:bg-[#10141C]"
     >
-      <div className="mx-auto max-w-3xl">
+      <div className="mx-auto max-w-4xl">
         {/* Centered Pill Search Input */}
-        <div className="relative flex items-center">
+        <div className="mx-auto max-w-3xl relative flex items-center">
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
@@ -478,7 +537,7 @@ export function GloSearchHero({
             data-testid="glo-search-input"
             value={filters.searchQuery}
             onChange={(e) => onChange({ ...filters, searchQuery: e.target.value })}
-            placeholder="What can we help you find?"
+            placeholder="Search Pawanmuktasana, Pranayama, Bandhas, Inversions, Handstand, or Chakras…"
             className="h-[52px] w-full rounded-full border border-stone-200/95 bg-white py-3.5 pr-12 pl-12 text-[15px] text-stone-900 shadow-sm transition placeholder:text-stone-400 focus:border-stone-400 focus:shadow-md focus:outline-none dark:border-stone-800 dark:bg-[#171C26] dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-stone-600"
           />
 
@@ -496,223 +555,211 @@ export function GloSearchHero({
           )}
         </div>
 
-        {/* Centered Horizontal Pill Chip Row */}
-        <div
-          ref={popoverRef}
-          className="relative mt-4 flex flex-wrap items-center justify-center gap-2"
-        >
-          {/* 1. Filters Popover Trigger */}
-          <button
-            type="button"
-            aria-expanded={filtersOpen}
-            data-testid="glo-chip-filters"
-            onClick={() => setFiltersOpen((prev) => !prev)}
-            className={`${chipBase} ${popoverCount > 0 || filtersOpen ? chipActive : chipIdle}`}
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              className="h-3.5 w-3.5"
+        {/* Centered Horizontal Pill Chip Rows: Disciplines & Classical Groups + Stage 1-6 */}
+        <div ref={popoverRef} className="relative mt-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {/* 1. Filters Popover Trigger */}
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              data-testid="glo-chip-filters"
+              onClick={() => setFiltersOpen((prev) => !prev)}
+              className={`${chipBase} ${popoverCount > 0 || filtersOpen ? chipActive : chipIdle}`}
             >
-              <line x1="3" y1="5" x2="17" y2="5" />
-              <circle cx="7" cy="5" r="1.8" fill="currentColor" />
-              <line x1="3" y1="10" x2="17" y2="10" />
-              <circle cx="13" cy="10" r="1.8" fill="currentColor" />
-              <line x1="3" y1="15" x2="17" y2="15" />
-              <circle cx="9" cy="15" r="1.8" fill="currentColor" />
-            </svg>
-            <span>Filters</span>
-            {popoverCount > 0 && (
-              <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-white/20 px-1 text-[10px] font-bold dark:bg-stone-900/20">
-                {popoverCount}
-              </span>
-            )}
-          </button>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                className="h-3.5 w-3.5"
+              >
+                <line x1="3" y1="5" x2="17" y2="5" />
+                <circle cx="7" cy="5" r="1.8" fill="currentColor" />
+                <line x1="3" y1="10" x2="17" y2="10" />
+                <circle cx="13" cy="10" r="1.8" fill="currentColor" />
+                <line x1="3" y1="15" x2="17" y2="15" />
+                <circle cx="9" cy="15" r="1.8" fill="currentColor" />
+              </svg>
+              <span>Filters</span>
+              {popoverCount > 0 && (
+                <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-white/20 px-1 text-[10px] font-bold dark:bg-stone-900/20">
+                  {popoverCount}
+                </span>
+              )}
+            </button>
 
-          {/* 2. Yoga */}
-          <button
-            type="button"
-            data-testid="glo-chip-yoga"
-            onClick={() =>
-              onChange({
-                ...filters,
-                discipline: isYogaActive ? "ALL" : "YOGA",
-                style: "ALL",
-                category: "ALL",
-                pranayamaOnly: false,
-              })
-            }
-            className={`${chipBase} ${isYogaActive ? chipActive : chipIdle}`}
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              className="h-3.5 w-3.5 opacity-80"
+            {/* 2. Yoga */}
+            <button
+              type="button"
+              data-testid="glo-chip-yoga"
+              onClick={() =>
+                onChange({
+                  ...filters,
+                  discipline: isYogaActive ? "ALL" : "YOGA",
+                  practiceCluster: "ALL",
+                })
+              }
+              className={`${chipBase} ${isYogaActive ? chipActive : chipIdle}`}
             >
-              <path d="M10 3.5c2.2 2.6 3.2 5.4 0 8.5-3.2-3.1-2.2-5.9 0-8.5Z" />
-              <path d="M4.5 13.5c2.2-.8 4.1-.2 5.5 1.5 1.4-1.7 3.3-2.3 5.5-1.5" strokeLinecap="round" />
-            </svg>
-            <span>Yoga</span>
-          </button>
+              <span>Yoga</span>
+            </button>
 
-          {/* 3. Calisthenics */}
-          <button
-            type="button"
-            data-testid="glo-chip-calisthenics"
-            onClick={() =>
-              onChange({
-                ...filters,
-                discipline: isCalisthenicsActive ? "ALL" : "CALISTHENICS",
-                style: "ALL",
-                category: "ALL",
-                pranayamaOnly: false,
-              })
-            }
-            className={`${chipBase} ${isCalisthenicsActive ? chipActive : chipIdle}`}
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              className="h-3.5 w-3.5 opacity-80"
+            {/* 3. Calisthenics */}
+            <button
+              type="button"
+              data-testid="glo-chip-calisthenics"
+              onClick={() =>
+                onChange({
+                  ...filters,
+                  discipline: isCalisthenicsActive ? "ALL" : "CALISTHENICS",
+                  practiceCluster: "ALL",
+                })
+              }
+              className={`${chipBase} ${isCalisthenicsActive ? chipActive : chipIdle}`}
             >
-              <path d="M4 6h12M6 6v9M14 6v9" strokeLinecap="round" />
-            </svg>
-            <span>Calisthenics</span>
-          </button>
+              <span>Calisthenics</span>
+            </button>
 
-          {/* 4. Meditation */}
-          <button
-            type="button"
-            data-testid="glo-chip-meditation"
-            onClick={() =>
-              onChange({
-                ...filters,
-                discipline: isMeditationActive ? "ALL" : "MEDITATION",
-                style: "ALL",
-                category: "ALL",
-                pranayamaOnly: false,
-              })
-            }
-            className={`${chipBase} ${isMeditationActive ? chipActive : chipIdle}`}
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              className="h-3.5 w-3.5 opacity-80"
+            {/* 4. Meditation */}
+            <button
+              type="button"
+              data-testid="glo-chip-meditation"
+              onClick={() =>
+                onChange({
+                  ...filters,
+                  discipline: isMeditationActive ? "ALL" : "MEDITATION",
+                  practiceCluster: "ALL",
+                })
+              }
+              className={`${chipBase} ${isMeditationActive ? chipActive : chipIdle}`}
             >
-              <circle cx="10" cy="10" r="6" />
-              <circle cx="10" cy="10" r="2" />
-            </svg>
-            <span>Meditation</span>
-          </button>
+              <span>Meditation</span>
+            </button>
 
-          {/* 5. Hatha */}
-          <button
-            type="button"
-            data-testid="glo-chip-hatha"
-            onClick={() =>
-              onChange({
-                ...filters,
-                discipline: "ALL",
-                style: isHathaActive ? "ALL" : "Hatha",
-                pranayamaOnly: false,
-              })
-            }
-            className={`${chipBase} ${isHathaActive ? chipActive : chipIdle}`}
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              className="h-3.5 w-3.5 opacity-80"
+            {/* 5. Pawanmuktasana */}
+            <button
+              type="button"
+              data-testid="glo-chip-pawanmuktasana"
+              onClick={() =>
+                onChange({
+                  ...filters,
+                  discipline: "ALL",
+                  practiceCluster:
+                    filters.practiceCluster === "PAWANMUKTASANA"
+                      ? "ALL"
+                      : "PAWANMUKTASANA",
+                })
+              }
+              className={`${chipBase} ${
+                filters.practiceCluster === "PAWANMUKTASANA" ? chipActive : chipIdle
+              }`}
             >
-              <circle cx="10" cy="10" r="4" />
-              <path d="M10 3v2M10 15v2M3 10h2M15 10h2" strokeLinecap="round" />
-            </svg>
-            <span>Hatha</span>
-          </button>
+              <span>Pawanmuktasana</span>
+            </button>
 
-          {/* 6. Inversions */}
-          <button
-            type="button"
-            data-testid="glo-chip-inversions"
-            onClick={() =>
-              onChange({
-                ...filters,
-                discipline: "ALL",
-                category: isInversionsActive ? "ALL" : "Inversions",
-                pranayamaOnly: false,
-              })
-            }
-            className={`${chipBase} ${isInversionsActive ? chipActive : chipIdle}`}
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              className="h-3.5 w-3.5 opacity-80"
+            {/* 6. Pranayama */}
+            <button
+              type="button"
+              data-testid="glo-chip-pranayama"
+              onClick={() =>
+                onChange({
+                  ...filters,
+                  discipline: "ALL",
+                  practiceCluster:
+                    filters.practiceCluster === "PRANAYAMA" ? "ALL" : "PRANAYAMA",
+                })
+              }
+              className={`${chipBase} ${
+                filters.practiceCluster === "PRANAYAMA" ? chipActive : chipIdle
+              }`}
             >
-              <path d="M10 16V4m0 0-3.5 3.5M10 4l3.5 3.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <span>Inversions</span>
-          </button>
+              <span>Pranayama</span>
+            </button>
 
-          {/* 7. Pranayama */}
-          <button
-            type="button"
-            data-testid="glo-chip-pranayama"
-            onClick={() =>
-              onChange({
-                ...filters,
-                discipline: "ALL",
-                style: "ALL",
-                category: "ALL",
-                pranayamaOnly: !isPranayamaActive,
-              })
-            }
-            className={`${chipBase} ${isPranayamaActive ? chipActive : chipIdle}`}
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              className="h-3.5 w-3.5 opacity-80"
+            {/* 7. Bandha & Mudra */}
+            <button
+              type="button"
+              data-testid="glo-chip-bandha-mudra"
+              onClick={() =>
+                onChange({
+                  ...filters,
+                  discipline: "ALL",
+                  practiceCluster:
+                    filters.practiceCluster === "BANDHA_MUDRA"
+                      ? "ALL"
+                      : "BANDHA_MUDRA",
+                })
+              }
+              className={`${chipBase} ${
+                filters.practiceCluster === "BANDHA_MUDRA" ? chipActive : chipIdle
+              }`}
             >
-              <path d="M3 8.5c2.5 0 3.5-2 6-2s3.5 2 6 2M3 12.5c2.5 0 3.5-2 6-2s3.5 2 6 2" strokeLinecap="round" />
-            </svg>
-            <span>Pranayama</span>
-          </button>
+              <span>Bandha &amp; Mudra</span>
+            </button>
 
-          {/* Sleek Filters Popover / Drawer */}
+            {/* 8. Inversions */}
+            <button
+              type="button"
+              data-testid="glo-chip-inversions"
+              onClick={() =>
+                onChange({
+                  ...filters,
+                  discipline: "ALL",
+                  practiceCluster:
+                    filters.practiceCluster === "INVERSIONS" ? "ALL" : "INVERSIONS",
+                })
+              }
+              className={`${chipBase} ${
+                filters.practiceCluster === "INVERSIONS" ? chipActive : chipIdle
+              }`}
+            >
+              <span>Inversions</span>
+            </button>
+          </div>
+
+          {/* Progressive Stage 1-6 Quick Filter Strip */}
+          <div
+            aria-label="Filter by 6-stage curriculum"
+            className="flex flex-wrap items-center justify-center gap-1.5"
+          >
+            {([1, 2, 3, 4, 5, 6] as const).map((stage) => {
+              const active = filters.stageNumber === stage;
+              return (
+                <button
+                  key={stage}
+                  type="button"
+                  data-testid={`glo-chip-stage-${stage}`}
+                  onClick={() =>
+                    onChange({
+                      ...filters,
+                      stageNumber: active ? "ALL" : stage,
+                    })
+                  }
+                  className={`rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                    active
+                      ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
+                      : "border-stone-200/90 bg-white/80 text-stone-600 hover:border-stone-300 hover:text-stone-900 dark:border-stone-800 dark:bg-[#141922] dark:text-stone-300 dark:hover:border-stone-700"
+                  }`}
+                >
+                  Stage {stage}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Sleek Filters Popover */}
           {filtersOpen && (
             <div
               role="dialog"
               aria-label="Class filters"
               data-testid="glo-filters-popover"
-              className="absolute top-11 left-1/2 z-30 w-full max-w-xl -translate-x-1/2 rounded-2xl border border-stone-200 bg-white p-5 text-left shadow-2xl dark:border-stone-800 dark:bg-[#161B26]"
+              className="absolute top-20 left-1/2 z-30 w-full max-w-2xl -translate-x-1/2 rounded-2xl border border-stone-200 bg-white p-5 text-left shadow-2xl dark:border-stone-800 dark:bg-[#161B26]"
             >
               <div className="flex items-center justify-between border-b border-stone-100 pb-3 dark:border-stone-800">
                 <span className="text-sm font-semibold text-stone-900 dark:text-white">
-                  Refine classes
+                  Refine classes &amp; psychic physiology
                 </span>
                 <div className="flex items-center gap-3">
                   <button
@@ -775,7 +822,6 @@ export function GloSearchHero({
                       onChange({
                         ...filters,
                         style: e.target.value,
-                        pranayamaOnly: false,
                       })
                     }
                     className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900 focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-[#0F131B] dark:text-stone-100"
@@ -801,7 +847,6 @@ export function GloSearchHero({
                       onChange({
                         ...filters,
                         category: e.target.value,
-                        pranayamaOnly: false,
                       })
                     }
                     className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900 focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-[#0F131B] dark:text-stone-100"
@@ -813,6 +858,50 @@ export function GloSearchHero({
                       </option>
                     ))}
                   </select>
+                </div>
+              </div>
+
+              {/* Target Chakra / Nadi Selector */}
+              <div className="mt-4 border-t border-stone-100 pt-3.5 dark:border-stone-800">
+                <span className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                  Target Chakra / Nadi
+                </span>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onChange({ ...filters, chakra: "ALL" })}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                      filters.chakra === "ALL"
+                        ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
+                        : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300"
+                    }`}
+                  >
+                    Any
+                  </button>
+                  {CANONICAL_CHAKRA_KEYS.map((key) => {
+                    const selected = filters.chakra === key;
+                    const shortLabel =
+                      CANONICAL_CHAKRA_CATALOG[key].labelEn.split("(")[0]?.trim() ?? key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() =>
+                          onChange({
+                            ...filters,
+                            chakra: selected ? "ALL" : key,
+                          })
+                        }
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                          selected
+                            ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
+                            : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300"
+                        }`}
+                      >
+                        {shortLabel}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -901,18 +990,38 @@ export function GloClassCard({
   }, [menuOpen]);
 
   const status = lesson.userProgress?.status ?? "NOT_STARTED";
+  const isTheoryOnly = lesson.supervisionLevel === "IN_PERSON_GURU_ONLY";
+  const canQuickLog = Boolean(onQuickStatusChange) && !isTheoryOnly && !lesson.isPrerequisiteLocked;
 
   const topBadge = useMemo(() => {
+    if (isTheoryOnly) {
+      return {
+        text: "Theory Study Only",
+        dotClass: "bg-amber-500",
+      };
+    }
     if (status === "MASTERED") {
       return {
         text: "Mastered",
         dotClass: "bg-emerald-500",
       };
     }
+    if (lesson.isPrerequisiteLocked) {
+      return {
+        text: "Prerequisite Gate",
+        dotClass: "bg-rose-500",
+      };
+    }
     if (status === "IN_PROGRESS") {
       return {
         text: "In Progress",
         dotClass: "bg-amber-500",
+      };
+    }
+    if (lesson.pathStageNumber) {
+      return {
+        text: `Stage ${lesson.pathStageNumber} • Step ${lesson.stepOrder}`,
+        dotClass: null,
       };
     }
     if (preferNewBadge || !lesson.pathId || !lesson.isGlobal) {
@@ -925,7 +1034,16 @@ export function GloClassCard({
       text: `Step ${lesson.stepOrder}`,
       dotClass: null,
     };
-  }, [lesson.isGlobal, lesson.pathId, lesson.stepOrder, preferNewBadge, status]);
+  }, [
+    isTheoryOnly,
+    lesson.isGlobal,
+    lesson.isPrerequisiteLocked,
+    lesson.pathId,
+    lesson.pathStageNumber,
+    lesson.stepOrder,
+    preferNewBadge,
+    status,
+  ]);
 
   return (
     <article
@@ -980,7 +1098,7 @@ export function GloClassCard({
             {lesson.titleEn}
           </h3>
           <p className="mt-0.5 truncate text-xs text-stone-500 dark:text-stone-400">
-            {lesson.style} • {lesson.category}
+            {lesson.practiceGroup}
           </p>
         </div>
 
@@ -1012,7 +1130,7 @@ export function GloClassCard({
           {menuOpen && (
             <div
               role="menu"
-              className="absolute right-0 top-8 z-30 w-44 rounded-xl border border-stone-200 bg-white py-1.5 text-xs shadow-xl dark:border-stone-800 dark:bg-[#1A202C]"
+              className="absolute right-0 top-8 z-30 w-48 rounded-xl border border-stone-200 bg-white py-1.5 text-xs shadow-xl dark:border-stone-800 dark:bg-[#1A202C]"
             >
               <button
                 type="button"
@@ -1023,7 +1141,7 @@ export function GloClassCard({
                 }}
                 className="flex w-full items-center px-3.5 py-2 text-left font-medium text-stone-800 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800"
               >
-                Start class
+                {isTheoryOnly ? "Open reference study" : "Open class"}
               </button>
               {lesson.pathId && onOpenProgram && (
                 <button
@@ -1035,10 +1153,10 @@ export function GloClassCard({
                   }}
                   className="flex w-full items-center px-3.5 py-2 text-left text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
                 >
-                  View guided program
+                  View stage curriculum
                 </button>
               )}
-              {onQuickStatusChange && status !== "IN_PROGRESS" && (
+              {canQuickLog && onQuickStatusChange && status !== "IN_PROGRESS" && (
                 <button
                   type="button"
                   role="menuitem"
@@ -1051,7 +1169,7 @@ export function GloClassCard({
                   Save to In Progress
                 </button>
               )}
-              {onQuickStatusChange && status !== "MASTERED" && (
+              {canQuickLog && onQuickStatusChange && status !== "MASTERED" && (
                 <button
                   type="button"
                   role="menuitem"
@@ -1082,22 +1200,18 @@ export function GloClassCard({
 }
 
 // ============================================================================
-// 5. Visual "Guided programs" Card & Step-by-Step Progression Drawer
+// 5. Visual "6-Stage Classical Curriculum & Skill Programs" Card & Drawer
 // ============================================================================
 
 function selectProgramPosterVideoId(path: FitnessPathSummary): string | null {
-  const lastStep = path.steps[path.steps.length - 1] ?? null;
-  if (
-    path.discipline === "CALISTHENICS" &&
-    lastStep?.youtubeVideoId === "RH3n55NnJg8"
-  ) {
-    const pikeOrHollow =
-      path.steps.find((s) => s.youtubeVideoId === "2fY3DHUZLOs") ??
-      path.steps[0] ??
-      lastStep;
-    return pikeOrHollow?.youtubeVideoId ?? null;
-  }
-  return lastStep?.youtubeVideoId ?? path.steps[0]?.youtubeVideoId ?? null;
+  const nonTheorySteps = path.steps.filter(
+    (s) => s.supervisionLevel !== "IN_PERSON_GURU_ONLY",
+  );
+  const targetStep =
+    nonTheorySteps[nonTheorySteps.length - 1] ??
+    path.steps[path.steps.length - 1] ??
+    null;
+  return targetStep?.youtubeVideoId ?? path.steps[0]?.youtubeVideoId ?? null;
 }
 
 export function GloProgramCard({
@@ -1133,23 +1247,23 @@ export function GloProgramCard({
       />
 
       {/* Rich Editorial Scrim */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-black/15" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/92 via-black/55 to-black/15" />
 
       {/* Top Badges */}
       <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
         <span className="inline-flex items-center rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-stone-950 shadow-sm">
-          {hasStarted ? `${path.estimatedWeeks} weeks` : `New • ${path.estimatedWeeks} weeks`}
+          Stage {path.stageNumber} • {path.estimatedWeeks} wks
         </span>
         <span className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-white backdrop-blur-sm">
           <LevelBarsIcon difficulty={path.difficulty} className="h-2.5 w-2.5" />
-          <span>{path.lessonCount} classes</span>
+          <span>{path.lessonCount} steps</span>
         </span>
       </div>
 
       {/* Bottom Program Info + Progress Bar */}
       <div className="absolute inset-x-4 bottom-4 text-white">
         <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/75">
-          {path.style} • {formatGloLevel(path.difficulty)}
+          {path.discipline} • {path.style} • {formatGloLevel(path.difficulty)}
         </p>
         <h3 className="mt-1 line-clamp-2 text-lg font-semibold leading-snug tracking-tight text-white">
           {path.titleEn}
@@ -1219,7 +1333,7 @@ export function GloProgramDrawer({
             discipline={path.discipline}
             alt={path.titleEn}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/20" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/40 to-black/20" />
 
           <button
             type="button"
@@ -1235,7 +1349,7 @@ export function GloProgramDrawer({
           <div className="absolute inset-x-6 bottom-5 text-white">
             <div className="flex flex-wrap items-center gap-2 text-xs text-white/85">
               <span className="rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-semibold text-stone-950">
-                {path.estimatedWeeks} weeks
+                Stage {path.stageNumber} • {path.estimatedWeeks} weeks
               </span>
               <span>•</span>
               <span>{path.style}</span>
@@ -1248,14 +1362,32 @@ export function GloProgramDrawer({
           </div>
         </div>
 
-        {/* Program Description & Progress */}
+        {/* Program Description, Pedagogical Focus & Progress */}
         <div className="space-y-6 p-6">
-          <div>
+          <div className="space-y-3">
             <p className="text-sm leading-relaxed text-stone-600 dark:text-stone-300">
               {path.descriptionEn}
             </p>
 
-            <div className="mt-4 rounded-xl border border-stone-200/90 bg-white p-4 dark:border-stone-800 dark:bg-[#161B24]">
+            {path.pedagogicalFocusEn && (
+              <div className="rounded-xl border border-stone-200/90 bg-white/85 p-3.5 text-xs leading-relaxed text-stone-700 dark:border-stone-800 dark:bg-[#161B24] dark:text-stone-300">
+                <span className="font-semibold text-stone-900 dark:text-white">
+                  Pedagogical focus:{" "}
+                </span>
+                {path.pedagogicalFocusEn}
+              </div>
+            )}
+
+            {path.prerequisitePathTitleEn && (
+              <div className="text-xs text-stone-500 dark:text-stone-400">
+                Recommended prior stage:{" "}
+                <span className="font-medium text-stone-800 dark:text-stone-200">
+                  {path.prerequisitePathTitleEn}
+                </span>
+              </div>
+            )}
+
+            <div className="rounded-xl border border-stone-200/90 bg-white p-4 dark:border-stone-800 dark:bg-[#161B24]">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-stone-600 dark:text-stone-400">
                   Program progress
@@ -1276,13 +1408,13 @@ export function GloProgramDrawer({
           {/* Step-by-Step Progression List */}
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-              Step-by-step progression
+              Sequential curriculum steps
             </h3>
 
             <div className="mt-3 space-y-3">
-              {path.steps.map((step, index) => {
+              {path.steps.map((step) => {
                 const status = step.userProgress?.status ?? "NOT_STARTED";
-                const isTarget = index === path.steps.length - 1 && path.steps.length > 1;
+                const isTheory = step.supervisionLevel === "IN_PERSON_GURU_ONLY";
 
                 return (
                   <button
@@ -1307,24 +1439,27 @@ export function GloProgramDrawer({
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400">
-                          {index === 0
-                            ? "Primary Foundation"
-                            : isTarget
-                              ? "Target Mastery Pose"
-                              : `Progression • ${step.durationMinutes} mins`}
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="truncate text-[11px] font-medium text-stone-500 dark:text-stone-400">
+                          {step.practiceGroup}
                         </span>
-                        {status === "MASTERED" && (
+                        {isTheory ? (
+                          <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-200">
+                            Theory Only
+                          </span>
+                        ) : status === "MASTERED" ? (
                           <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
                             Mastered
                           </span>
-                        )}
-                        {status === "IN_PROGRESS" && (
+                        ) : step.isPrerequisiteLocked ? (
+                          <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-700 dark:text-rose-300">
+                            Prereq Required
+                          </span>
+                        ) : status === "IN_PROGRESS" ? (
                           <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
                             In Progress
                           </span>
-                        )}
+                        ) : null}
                       </div>
 
                       <h4 className="mt-0.5 truncate text-sm font-semibold text-stone-900 group-hover:underline dark:text-white">

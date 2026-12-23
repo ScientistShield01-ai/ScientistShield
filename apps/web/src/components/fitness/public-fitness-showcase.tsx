@@ -42,21 +42,21 @@ function buildPreviewSectionsFromCard(lesson: FitnessLessonCard): {
   return {
     en: [
       {
-        heading: "1. Class Overview & Studio Focus",
-        body: `${lesson.subtitleEn} This ${lesson.durationMinutes}-minute ${lesson.style} session guides you through Step ${lesson.stepOrder} with mindful breath coordination and joint-safe structural alignment.`,
+        heading: "1. Posture & Technique (Studio Preview)",
+        body: `${lesson.subtitleEn} This ${lesson.durationMinutes}-minute ${lesson.practiceGroup} session guides you through Step ${lesson.stepOrder} with mindful breath coordination and joint-safe structural alignment.`,
         cues: [
           "Move with steady nasal breathing rather than momentum.",
-          "Sign in to the Member Studio to unlock the complete multi-chapter study guide and log practice sessions.",
+          "Sign in to the Member Studio to unlock the complete 5-part classical study guide and log practice sessions.",
         ],
       },
     ],
     hi: [
       {
-        heading: "1. सत्र परिचय एवं अभ्यास उद्देश्य",
-        body: `${lesson.subtitleHi} यह ${lesson.durationMinutes} मिनट का ${lesson.style} अभ्यास शांत श्वसन समन्वय और सुरक्षित शारीरिक संरेखण के साथ चरण ${lesson.stepOrder} का मार्गदर्शन करता है।`,
+        heading: "1. आसन एवं अभ्यास विधि (स्टूडियो पूर्वावलोकन)",
+        body: `${lesson.subtitleHi} यह ${lesson.durationMinutes} मिनट का अभ्यास शांत श्वसन समन्वय और सुरक्षित शारीरिक संरेखण के साथ चरण ${lesson.stepOrder} का मार्गदर्शन करता है।`,
         cues: [
           "झटके के बजाय शांत और संतुलित श्वास के साथ अभ्यास करें।",
-          "संपूर्ण अध्याय और व्यक्तिगत अभ्यास प्रगति सहेजने के लिए स्टूडियो में साइन इन करें।",
+          "संपूर्ण 5-अध्याय पठन और व्यक्तिगत अभ्यास प्रगति सहेजने के लिए स्टूडियो में साइन इन करें।",
         ],
       },
     ],
@@ -91,6 +91,14 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
     }
     return Array.from(map.values());
   }, [paths, sampleLessons]);
+
+  const lessonBySlug = useMemo(() => {
+    const map = new Map<string, FitnessLessonCard>();
+    for (const lesson of allPublicLessons) {
+      map.set(lesson.slug, lesson);
+    }
+    return map;
+  }, [allPublicLessons]);
 
   const sampleDetailMap = useMemo(() => {
     const map = new Map<string, FitnessLessonDetail>();
@@ -142,6 +150,18 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
     return paths.find((p) => p.id === openedCard.pathId)?.steps ?? [];
   }, [openedCard, paths]);
 
+  const resolvedCounterposeCard = useMemo(() => {
+    if (!openedCard?.counterposeSlug) return null;
+    return lessonBySlug.get(openedCard.counterposeSlug) ?? null;
+  }, [lessonBySlug, openedCard]);
+
+  const resolvedComplementaryCards = useMemo(() => {
+    if (!openedCard) return [];
+    return openedCard.complementarySlugs
+      .map((slug) => lessonBySlug.get(slug))
+      .filter((item): item is FitnessLessonCard => item !== undefined && item.id !== openedCard.id);
+  }, [lessonBySlug, openedCard]);
+
   const openLessonPreview = (lessonId: string) => {
     setOpenedLessonId(lessonId);
     setReaderLanguage("en");
@@ -153,11 +173,10 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-stone-900 dark:bg-[#0C0F14] dark:text-stone-100">
       {/* ================================================================== */}
-      {/* SINGLE-ROW SERENE GLO.COM TOP BAR                                  */}
+      {/* SINGLE-ROW SERENE GLO.COM TOP BAR (NO HEADER LANGUAGE TOGGLE)      */}
       {/* ================================================================== */}
       <header className="sticky top-0 z-40 border-b border-stone-200/85 bg-white/95 backdrop-blur-md dark:border-stone-800/85 dark:bg-[#0C0F14]/95">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-6">
-          {/* Left: Minimalist Brand Mark + Underlined Tabs */}
           <div className="flex h-full items-center gap-7 sm:gap-9">
             <GloBrandMark
               onClick={() => {
@@ -197,7 +216,6 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
             </nav>
           </div>
 
-          {/* Right: <ThemeToggle /> + Clean Sign In / Start Free Actions */}
           <div className="flex items-center gap-3">
             <ThemeToggle />
 
@@ -226,7 +244,6 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
           data-testid="public-interactive-lesson-studio"
           className="mx-auto max-w-7xl space-y-7 px-6 py-7"
         >
-          {/* Clean Back to Search Bar */}
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200/80 pb-4 dark:border-stone-800/80">
             <button
               type="button"
@@ -242,6 +259,11 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
             </button>
 
             <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              {openedCard.supervisionLevel === "IN_PERSON_GURU_ONLY" && (
+                <span className="rounded-full border border-amber-500/45 bg-amber-500/15 px-3 py-1 font-semibold text-amber-900 dark:border-amber-400/40 dark:text-amber-200">
+                  Reference &amp; Theory Study Only — Guru Supervision Required
+                </span>
+              )}
               <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-900 px-3 py-1 font-medium text-white dark:bg-stone-800">
                 <LevelBarsIcon difficulty={openedCard.difficulty} className="h-3 w-3" />
                 <span>{formatGloLevel(openedCard.difficulty)}</span>
@@ -257,11 +279,11 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
             </div>
           </div>
 
-          {/* Class Header & Step Strip */}
           <section className="space-y-4">
             <div className="max-w-3xl">
               <p className="text-xs font-medium uppercase tracking-[0.14em] text-stone-500 dark:text-stone-400">
-                {openedCard.style} • {openedCard.category} • Step {openedCard.stepOrder}
+                {openedCard.pathStageNumber ? `Stage ${openedCard.pathStageNumber} • ` : ""}
+                {openedCard.practiceGroup} • Step {openedCard.stepOrder}
               </p>
               <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-stone-950 sm:text-3xl dark:text-white">
                 {openedCard.titleEn}
@@ -279,7 +301,7 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
             {openedPathSteps.length > 1 && (
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <span className="mr-1 text-xs font-medium text-stone-500 dark:text-stone-400">
-                  Program steps:
+                  Stage steps:
                 </span>
                 {openedPathSteps.map((step) => {
                   const isCurrent = step.id === openedCard.id;
@@ -305,6 +327,41 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
               </div>
             )}
           </section>
+
+          {/* Safety & Contra-Indication Callout above YouTube Player */}
+          {(openedCard.supervisionLevel !== "SELF_PRACTICE" ||
+            openedCard.contraindicationsEn.length > 0) && (
+            <section
+              data-testid="public-lesson-safety-callout"
+              className={`rounded-2xl border p-4 text-xs ${
+                openedCard.supervisionLevel === "IN_PERSON_GURU_ONLY"
+                  ? "border-amber-500/45 bg-amber-50/90 text-amber-950 dark:border-amber-400/40 dark:bg-amber-950/30 dark:text-amber-100"
+                  : "border-stone-300/90 bg-white/95 text-stone-800 dark:border-stone-700 dark:bg-[#141923] dark:text-stone-200"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold uppercase tracking-wider">
+                  {openedCard.supervisionLevel === "IN_PERSON_GURU_ONLY"
+                    ? "Reference & Theory Study Only — Requires Qualified In-Person Guru Supervision"
+                    : openedCard.supervisionLevel === "CAUTION_REQUIRED"
+                      ? "Practice Precaution — Strict Adherence to Prerequisites & Contra-indications"
+                      : "Contra-indications & Mindful Safety"}
+                </span>
+                {openedCard.requiresMasteryOfPrerequisite && openedCard.primaryPrerequisite && (
+                  <span className="rounded-full border border-stone-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200">
+                    Prerequisite: {openedCard.primaryPrerequisite.titleEn}
+                  </span>
+                )}
+              </div>
+              {openedCard.contraindicationsEn.length > 0 && (
+                <ul className="mt-2 list-disc space-y-1 pl-4 leading-relaxed opacity-95">
+                  {openedCard.contraindicationsEn.map((item, idx) => (
+                    <li key={idx}>{item}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
 
           {/* Split / Theater Studio Grid: YouTube Player + Kindle/Speechify Reader */}
           {(() => {
@@ -345,11 +402,57 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
             );
           })()}
 
-          {/* 2D/3D Anatomy Map */}
+          {/* Recommended Counterpose & Cross-Discipline Bridge Cards */}
+          {(resolvedCounterposeCard || resolvedComplementaryCards.length > 0) && (
+            <div className="grid gap-4 md:grid-cols-2">
+              {resolvedCounterposeCard && (
+                <button
+                  type="button"
+                  onClick={() => openLessonPreview(resolvedCounterposeCard.id)}
+                  className="rounded-2xl border border-stone-200/90 bg-white p-5 text-left shadow-sm transition hover:border-stone-400 dark:border-stone-800 dark:bg-[#141923] dark:hover:border-stone-600"
+                >
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-300">
+                    Recommended Counterpose
+                  </span>
+                  <h3 className="mt-1 text-sm font-semibold text-stone-900 dark:text-white">
+                    {resolvedCounterposeCard.titleEn}
+                  </h3>
+                  <p className="mt-1 line-clamp-2 text-xs text-stone-500 dark:text-stone-400">
+                    {resolvedCounterposeCard.subtitleEn}
+                  </p>
+                </button>
+              )}
+
+              {resolvedComplementaryCards.length > 0 && (
+                <div className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-sm dark:border-stone-800 dark:bg-[#141923]">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-300">
+                    Cross-Discipline &amp; Complementary Bridges
+                  </span>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {resolvedComplementaryCards.map((bridge) => (
+                      <button
+                        key={bridge.id}
+                        type="button"
+                        onClick={() => openLessonPreview(bridge.id)}
+                        className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-left text-xs transition hover:border-stone-400 dark:border-stone-800 dark:bg-[#0F131B] dark:hover:border-stone-600"
+                      >
+                        <span className="font-semibold text-stone-900 dark:text-white">
+                          [{bridge.discipline}] {bridge.titleEn}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 3-Mode Anatomy + Psychic Physiology Visualizer */}
           <AnatomyVisualizer
             primaryMuscles={openedCard.targetMusclesPrimary}
             secondaryMuscles={openedCard.targetMusclesSecondary}
             targetOrgans={openedCard.targetOrgans}
+            targetChakras={openedCard.targetChakras}
             anatomyImageUrl={openedCard.anatomyImageUrl}
             language="en"
           />
@@ -367,12 +470,42 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
               />
 
               <main className="mx-auto max-w-7xl space-y-16 px-6 py-10">
-                {/* 1. Thumbnail-First 3-Column Class Grid ("Just added") */}
+                {/* 1. 6-Stage Classical Curriculum & Skill Programs Row */}
+                {filteredPaths.length > 0 && (
+                  <section aria-label="6-Stage Classical Curriculum & Skill Programs">
+                    <div className="mb-6 flex items-baseline justify-between gap-4">
+                      <div>
+                        <h1 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
+                          6-Stage Classical Curriculum &amp; Skill Programs
+                        </h1>
+                        <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                          Sequential Hatha &amp; Tantric pedagogy from Stage 1 joint awakening to Stage 6 Maha Mudra seals, integrated with the Calisthenics Skill Tree
+                        </p>
+                      </div>
+                      <span className="text-xs text-stone-500 dark:text-stone-400">
+                        {filteredPaths.length}{" "}
+                        {filteredPaths.length === 1 ? "program" : "programs"}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+                      {filteredPaths.map((path) => (
+                        <GloProgramCard
+                          key={path.id}
+                          path={path}
+                          onSelectProgram={(selected) => setDrawerProgramId(selected.id)}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {/* 2. Thumbnail-First 3-Column Class Grid */}
                 <section aria-label="Studio classes">
                   <div className="mb-6 flex items-baseline justify-between gap-4">
-                    <h1 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
-                      {hasActiveGloFilters(filters) ? "Classes" : "Just added"}
-                    </h1>
+                    <h2 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
+                      {hasActiveGloFilters(filters) ? "Filtered Classes" : "All Curriculum Classes"}
+                    </h2>
 
                     <div className="flex items-center gap-3 text-xs text-stone-500 dark:text-stone-400">
                       <span>
@@ -422,36 +555,6 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
                     </div>
                   )}
                 </section>
-
-                {/* 2. Visual "Guided programs" Row */}
-                {filteredPaths.length > 0 && (
-                  <section aria-label="Guided programs">
-                    <div className="mb-6 flex items-baseline justify-between gap-4">
-                      <div>
-                        <h2 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
-                          Guided programs
-                        </h2>
-                        <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
-                          Structured progressions from primary foundation to Shirshasana, Handstand, and Pranayama stillness
-                        </p>
-                      </div>
-                      <span className="text-xs text-stone-500 dark:text-stone-400">
-                        {filteredPaths.length}{" "}
-                        {filteredPaths.length === 1 ? "program" : "programs"}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
-                      {filteredPaths.map((path) => (
-                        <GloProgramCard
-                          key={path.id}
-                          path={path}
-                          onSelectProgram={(selected) => setDrawerProgramId(selected.id)}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                )}
               </main>
             </div>
           )}
@@ -468,7 +571,7 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
                     Welcome to Glo Studio
                   </h1>
                   <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-                    Mindful Hatha Yoga, Calisthenics skill progressions, and Pranayama stillness.
+                    6-Stage Classical Hatha &amp; Tantric Yoga Curriculum alongside progressive Calisthenics skill mastery.
                   </p>
                 </div>
 
@@ -489,22 +592,22 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
               </section>
 
               {allPublicLessons.length > 0 && (
-                <section aria-label="Featured foundational classes">
+                <section aria-label="Featured Stage 1 foundational classes">
                   <div className="mb-6 flex items-baseline justify-between">
                     <h2 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
-                      Recommended to start
+                      Begin at Stage 1 Foundation
                     </h2>
                     <button
                       type="button"
                       onClick={() => setActiveTab("search")}
                       className="text-xs font-medium text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white"
                     >
-                      Explore catalog &rarr;
+                      Explore full 6-stage curriculum &rarr;
                     </button>
                   </div>
                   <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
                     {allPublicLessons
-                      .filter((l) => l.stepOrder === 1)
+                      .filter((l) => l.pathStageNumber === 1 || l.stepOrder === 1)
                       .slice(0, 3)
                       .map((lesson) => (
                         <GloClassCard
@@ -527,10 +630,10 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
               <section className="flex flex-col justify-between gap-4 border-b border-stone-200/80 pb-6 sm:flex-row sm:items-end dark:border-stone-800/80">
                 <div>
                   <h1 className="text-2xl font-semibold tracking-tight text-stone-950 dark:text-white">
-                    Guided Practice &amp; Progressions
+                    6-Stage Classical Curriculum &amp; Skill Programs
                   </h1>
                   <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-                    Explore every step-by-step program, or sign in to track your personal mastery and practice streak.
+                    Explore every sequential stage from Pawanmuktasana Part 1 to Bandha-gated Kumbhaka and Maha Mudra seals.
                   </p>
                 </div>
                 <Link

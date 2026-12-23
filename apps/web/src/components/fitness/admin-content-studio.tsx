@@ -1,13 +1,18 @@
 "use client";
 
 import {
+  CANONICAL_CHAKRA_CATALOG,
+  CANONICAL_CHAKRA_KEYS,
   CANONICAL_MUSCLE_CATALOG,
   CANONICAL_MUSCLE_KEYS,
   CANONICAL_ORGAN_CATALOG,
   CANONICAL_ORGAN_KEYS,
+  CANONICAL_PRACTICE_GROUPS,
   FITNESS_DIFFICULTIES,
   FITNESS_DISCIPLINES,
+  FITNESS_SUPERVISION_LEVELS,
   extractYoutubeVideoId,
+  type CanonicalChakraKey,
   type CanonicalMuscleKey,
   type CanonicalOrganKey,
   type FitnessDifficulty,
@@ -16,6 +21,7 @@ import {
   type FitnessLessonCard,
   type FitnessLessonDetail,
   type FitnessPathSummary,
+  type FitnessSupervisionLevel,
 } from "@repo/contracts";
 import { type FormEvent, useMemo, useState } from "react";
 import {
@@ -49,7 +55,6 @@ const LABEL_CLASS = "block text-xs font-medium text-stone-700 dark:text-stone-30
 export function AdminContentStudio({
   paths,
   lessons,
-  language,
   onCatalogMutated,
 }: AdminContentStudioProps) {
   const [activeEntityTab, setActiveEntityTab] = useState<"lessons" | "paths">("lessons");
@@ -60,13 +65,17 @@ export function AdminContentStudio({
 
   // ---------------- Path Form State ----------------
   const [editingPathId, setEditingPathId] = useState<string | null>(null);
+  const [pathStageNumber, setPathStageNumber] = useState("1");
+  const [pathPrerequisiteId, setPathPrerequisiteId] = useState("");
   const [pathDiscipline, setPathDiscipline] = useState<FitnessDiscipline>("YOGA");
-  const [pathStyle, setPathStyle] = useState("Hatha");
+  const [pathStyle, setPathStyle] = useState("Classical Hatha");
   const [pathDifficulty, setPathDifficulty] = useState<FitnessDifficulty>("INTERMEDIATE");
   const [pathTitleEn, setPathTitleEn] = useState("");
   const [pathTitleHi, setPathTitleHi] = useState("");
   const [pathDescEn, setPathDescEn] = useState("");
   const [pathDescHi, setPathDescHi] = useState("");
+  const [pathPedagogicalEn, setPathPedagogicalEn] = useState("");
+  const [pathPedagogicalHi, setPathPedagogicalHi] = useState("");
   const [pathWeeks, setPathWeeks] = useState("6");
   const [pathCoverUrl, setPathCoverUrl] = useState("");
   const [pathPublished, setPathPublished] = useState(true);
@@ -75,11 +84,15 @@ export function AdminContentStudio({
   const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
   const [lessonPathId, setLessonPathId] = useState<string>(paths[0]?.id ?? "");
   const [lessonPrereqId, setLessonPrereqId] = useState<string>("");
+  const [lessonRequiresPrereqMastery, setLessonRequiresPrereqMastery] = useState(false);
   const [lessonStepOrder, setLessonStepOrder] = useState("1");
   const [lessonDiscipline, setLessonDiscipline] = useState<FitnessDiscipline>("YOGA");
-  const [lessonStyle, setLessonStyle] = useState("Hatha");
-  const [lessonCategory, setLessonCategory] = useState("Inversions");
+  const [lessonStyle, setLessonStyle] = useState("Classical Hatha");
+  const [lessonCategory, setLessonCategory] = useState("Balance");
+  const [lessonPracticeGroup, setLessonPracticeGroup] = useState<string>("Balancing Asanas");
   const [lessonDifficulty, setLessonDifficulty] = useState<FitnessDifficulty>("INTERMEDIATE");
+  const [lessonSupervision, setLessonSupervision] =
+    useState<FitnessSupervisionLevel>("SELF_PRACTICE");
   const [lessonDuration, setLessonDuration] = useState("18");
   const [lessonSanskrit, setLessonSanskrit] = useState("");
   const [lessonTitleEn, setLessonTitleEn] = useState("");
@@ -87,7 +100,7 @@ export function AdminContentStudio({
   const [lessonSubtitleEn, setLessonSubtitleEn] = useState("");
   const [lessonSubtitleHi, setLessonSubtitleHi] = useState("");
   const [lessonYoutubeInput, setLessonYoutubeInput] = useState(
-    "https://www.youtube.com/watch?v=AsGgJWFsmPw",
+    "https://www.youtube.com/watch?v=fBeTggchtlk",
   );
   const [lessonAnatomyImageUrl, setLessonAnatomyImageUrl] = useState("");
   const [lessonAudioUrlEn, setLessonAudioUrlEn] = useState("");
@@ -104,9 +117,17 @@ export function AdminContentStudio({
     "brain_nervous",
     "spine_chakra",
   ]);
+  const [lessonChakras, setLessonChakras] = useState<CanonicalChakraKey[]>([
+    "manipura",
+    "ajna",
+  ]);
+  const [lessonContraEnText, setLessonContraEnText] = useState("");
+  const [lessonContraHiText, setLessonContraHiText] = useState("");
+  const [lessonCounterposeSlug, setLessonCounterposeSlug] = useState("");
+  const [lessonComplementarySlugs, setLessonComplementarySlugs] = useState<string[]>([]);
   const [sectionsEn, setSectionsEn] = useState<EditableReaderSection[]>([
     {
-      heading: "1. Philosophy & Studio Intent",
+      heading: "1. Posture & Technique",
       body: "Establish calm breath and structural integrity through the shoulder girdle before deepening the posture.",
       cuesText:
         "Root evenly through forearms and palms\nKeep neck completely free of compressive weight",
@@ -114,7 +135,7 @@ export function AdminContentStudio({
   ]);
   const [sectionsHi, setSectionsHi] = useState<EditableReaderSection[]>([
     {
-      heading: "1. हठ योग उद्देश्य एवं आधार",
+      heading: "1. आसन एवं अभ्यास विधि",
       body: "आसन में गहराई से उतरने से पूर्व श्वास की स्थिरता और कंधों के संतुलित संरेखण को स्थापित करें।",
       cuesText:
         "अग्रबाहु और हथेलियों से समान दबाव बनाएँ\nगर्दन को किसी भी अनावश्यक भार से पूर्णतः मुक्त रखें",
@@ -129,13 +150,17 @@ export function AdminContentStudio({
 
   function resetPathForm() {
     setEditingPathId(null);
+    setPathStageNumber("1");
+    setPathPrerequisiteId("");
     setPathDiscipline("YOGA");
-    setPathStyle("Hatha");
+    setPathStyle("Classical Hatha");
     setPathDifficulty("INTERMEDIATE");
     setPathTitleEn("");
     setPathTitleHi("");
     setPathDescEn("");
     setPathDescHi("");
+    setPathPedagogicalEn("");
+    setPathPedagogicalHi("");
     setPathWeeks("6");
     setPathCoverUrl("");
     setPathPublished(true);
@@ -144,46 +169,58 @@ export function AdminContentStudio({
   function prefillSampleLesson() {
     setEditingLessonId(null);
     setLessonDiscipline("YOGA");
-    setLessonStyle("Hatha");
+    setLessonStyle("Classical Hatha");
     setLessonCategory("Balance");
+    setLessonPracticeGroup("Balancing Asanas");
     setLessonDifficulty("INTERMEDIATE");
+    setLessonSupervision("CAUTION_REQUIRED");
+    setLessonRequiresPrereqMastery(false);
     setLessonStepOrder("2");
     setLessonDuration("16");
-    setLessonSanskrit("बकासन • Bakasana (Hatha Crow Balance)");
-    setLessonTitleEn("Bakasana — Mindful Arm Balance Foundation");
-    setLessonTitleHi("बकासन — बाहु संतुलन एवं कोर एकाग्रता");
+    setLessonSanskrit("बकासन • Bakasana (Crane Arm Balance)");
+    setLessonTitleEn("Bakasana — Mindful Crane Arm Balance");
+    setLessonTitleHi("बकासन — बक बाहु-संतुलन एवं एकाग्र दृष्टि");
     setLessonSubtitleEn(
       "Connect serratus protraction, deep hip flexion, and steady forward drishti into an effortless arm balance.",
     );
     setLessonSubtitleHi(
       "हथेलियों की मज़बूत पकड़, सेरेटस उठाव और आगे की स्थिर दृष्टि से बकासन में सहज संतुलन साधें।",
     );
-    setLessonYoutubeInput("https://www.youtube.com/watch?v=AsGgJWFsmPw");
+    setLessonYoutubeInput("https://www.youtube.com/watch?v=fBeTggchtlk");
     setLessonPrimaryMuscles(["shoulders", "core", "forearms_wrists", "arms"]);
     setLessonSecondaryMuscles(["chest", "hip_flexors", "upper_back"]);
     setLessonOrgans(["brain_nervous", "digestive", "spine_chakra"]);
+    setLessonChakras(["manipura", "ajna"]);
+    setLessonContraEnText(
+      "Avoid during acute wrist sprain or carpal tunnel inflammation.\nDo not practice during pregnancy or uncontrolled hypertension.",
+    );
+    setLessonContraHiText(
+      "कलाई में तीव्र मोच या कार्पल टनल दर्द में अभ्यास न करें।\nगर्भावस्था या अनियंत्रित उच्च रक्तचाप में वर्जित।",
+    );
+    setLessonCounterposeSlug("shavasana-matsya-kridasana-relaxation");
+    setLessonComplementarySlugs(["scapular-pushups-and-hollow-body-hold"]);
     setSectionsEn([
       {
-        heading: "1. Hatha Balance Philosophy",
+        heading: "1. Posture & Technique",
         body: "Bakasana is never forced by brute arm strength. When your knees nest high onto the triceps and your gaze stays calmly ahead—not downward—your pelvis floats over your wrists with lightness.",
         cuesText:
-          "Grip the mat actively with all ten fingertips\nLook 18 inches ahead on the mat, never backward at your feet",
+          "Grip the mat actively with all ten fingertips\nLook 45 cm ahead on the mat, never backward at your feet",
       },
       {
-        heading: "2. Breath & Safe Exit",
-        body: "Inhale to dome the upper back; exhale to draw heels quietly toward the glutes. Step down smoothly and counter-stretch wrists gently.",
+        heading: "2. Breathing Synchronization & Counterpose",
+        body: "Inhale to dome the upper back; exhale to draw heels quietly toward the glutes. Step down smoothly and counter-stretch wrists gently before Shavasana.",
         cuesText: "Place a soft cushion ahead of your forehead while learning",
       },
     ]);
     setSectionsHi([
       {
-        heading: "1. बकासन का संतुलन सिद्धांत",
+        heading: "1. आसन एवं अभ्यास विधि",
         body: "बकासन केवल भुजाओं की ताकत से नहीं, बल्कि सटीक गुरुत्वाकर्षण केंद्र और शांत दृष्टि से सिद्ध होता है। जब दृष्टि नीचे के बजाय मैट पर थोड़ा आगे स्थिर रहती है, तो शरीर स्वतः हल्का होकर ऊपर उठता है।",
         cuesText:
           "दसों उंगलियों के पोरों से मैट पर सक्रिय पकड़ बनाएँ\nदृष्टि हाथों से लगभग डेढ़ फुट आगे स्थिर रखें",
       },
       {
-        heading: "2. श्वसन लय एवं सुरक्षित वापसी",
+        heading: "2. श्वसन समन्वय एवं प्रति-आसन",
         body: "पूरक करते हुए ऊपरी पीठ में उभार लाएँ और रेचक के साथ एड़ियों को नितंबों के समीप समेटें। अभ्यास के बाद कलाइयों को कोमल विश्राम दें।",
         cuesText: "प्रारंभिक अभ्यास में सिर के आगे मुलायम कुशन रखें",
       },
@@ -200,11 +237,14 @@ export function AdminContentStudio({
       setEditingLessonId(cloneAsNew ? null : detail.id);
       setLessonPathId(detail.pathId ?? "");
       setLessonPrereqId(detail.primaryPrerequisiteId ?? "");
+      setLessonRequiresPrereqMastery(detail.requiresMasteryOfPrerequisite);
       setLessonStepOrder(String(detail.stepOrder));
       setLessonDiscipline(detail.discipline);
       setLessonStyle(detail.style);
       setLessonCategory(detail.category);
+      setLessonPracticeGroup(detail.practiceGroup);
       setLessonDifficulty(detail.difficulty);
+      setLessonSupervision(detail.supervisionLevel);
       setLessonDuration(String(detail.durationMinutes));
       setLessonSanskrit(detail.sanskritOrAltName ?? "");
       setLessonTitleEn(cloneAsNew ? `${detail.titleEn} (Workspace Edition)` : detail.titleEn);
@@ -218,6 +258,11 @@ export function AdminContentStudio({
       setLessonPrimaryMuscles(detail.targetMusclesPrimary);
       setLessonSecondaryMuscles(detail.targetMusclesSecondary);
       setLessonOrgans(detail.targetOrgans);
+      setLessonChakras(detail.targetChakras);
+      setLessonContraEnText(detail.contraindicationsEn.join("\n"));
+      setLessonContraHiText(detail.contraindicationsHi.join("\n"));
+      setLessonCounterposeSlug(detail.counterposeSlug ?? "");
+      setLessonComplementarySlugs(detail.complementarySlugs);
       setSectionsEn(
         detail.readerSectionsEn.map((s) => ({
           heading: s.heading,
@@ -263,12 +308,26 @@ export function AdminContentStudio({
     );
   }
 
+  function toggleChakra(key: CanonicalChakraKey) {
+    setLessonChakras((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key],
+    );
+  }
+
+  function toggleComplementarySlug(slug: string) {
+    setLessonComplementarySlugs((prev) =>
+      prev.includes(slug) ? prev.filter((item) => item !== slug) : [...prev, slug],
+    );
+  }
+
   async function handleSavePath(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     setFeedback(null);
     try {
       const payload = {
+        stageNumber: Number(pathStageNumber) || 1,
+        prerequisitePathId: pathPrerequisiteId || null,
         discipline: pathDiscipline,
         style: pathStyle,
         difficulty: pathDifficulty,
@@ -276,6 +335,8 @@ export function AdminContentStudio({
         titleHi: pathTitleHi,
         descriptionEn: pathDescEn,
         descriptionHi: pathDescHi,
+        pedagogicalFocusEn: pathPedagogicalEn.trim() || null,
+        pedagogicalFocusHi: pathPedagogicalHi.trim() || null,
         estimatedWeeks: Number(pathWeeks),
         coverImageUrl: pathCoverUrl.trim() || null,
         isPublished: pathPublished,
@@ -285,13 +346,13 @@ export function AdminContentStudio({
         const updated = await adminUpdateFitnessPath(editingPathId, payload);
         setFeedback({
           type: "success",
-          text: `Updated progression path "${updated.titleEn}".`,
+          text: `Updated Stage ${updated.stageNumber} path "${updated.titleEn}".`,
         });
       } else {
         const created = await adminCreateFitnessPath(payload);
         setFeedback({
           type: "success",
-          text: `Created progression path "${created.titleEn}".`,
+          text: `Created Stage ${created.stageNumber} path "${created.titleEn}".`,
         });
       }
       resetPathForm();
@@ -355,14 +416,26 @@ export function AdminContentStudio({
         };
       });
 
+      const contraindicationsEn = lessonContraEnText
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const contraindicationsHi = lessonContraHiText
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+
       const payload = {
         pathId: lessonPathId || null,
         primaryPrerequisiteId: lessonPrereqId || null,
+        requiresMasteryOfPrerequisite: lessonRequiresPrereqMastery,
         stepOrder: Number(lessonStepOrder),
         discipline: lessonDiscipline,
         style: lessonStyle,
         category: lessonCategory,
+        practiceGroup: lessonPracticeGroup,
         difficulty: lessonDifficulty,
+        supervisionLevel: lessonSupervision,
         durationMinutes: Number(lessonDuration),
         sanskritOrAltName: lessonSanskrit.trim() || null,
         titleEn: lessonTitleEn,
@@ -374,6 +447,11 @@ export function AdminContentStudio({
         targetMusclesPrimary: lessonPrimaryMuscles,
         targetMusclesSecondary: lessonSecondaryMuscles,
         targetOrgans: lessonOrgans,
+        targetChakras: lessonChakras,
+        contraindicationsEn,
+        contraindicationsHi,
+        counterposeSlug: lessonCounterposeSlug || null,
+        complementarySlugs: lessonComplementarySlugs,
         readerSectionsEn: formattedSectionsEn,
         readerSectionsHi: formattedSectionsHi,
         audioUrlEn: lessonAudioUrlEn.trim() || null,
@@ -430,14 +508,14 @@ export function AdminContentStudio({
       <div className="flex flex-col gap-4 border-b border-stone-200 pb-5 sm:flex-row sm:items-center sm:justify-between dark:border-stone-800">
         <div>
           <span className="rounded-full border border-stone-300 bg-stone-100 px-3 py-0.5 text-[11px] font-semibold text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200">
-            Studio Admin • Content Authoring
+            Studio Admin • 6-Stage Curriculum Authoring
           </span>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight text-stone-900 dark:text-white">
-            Progression &amp; Class Authoring Studio
+            Curriculum Stage &amp; Class Authoring Studio
           </h2>
           <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
-            Author workspace-scoped progression paths and bilingual Kindle/Speechify lessons with
-            instant YouTube IFrame embedding and 2D/3D anatomical mappings.
+            Configure progressive stages, prerequisite mastery gates, supervision safety tiers,
+            Chakra/Nadi mappings, contra-indications, counterposes, and cross-discipline bridges.
           </p>
         </div>
 
@@ -462,7 +540,7 @@ export function AdminContentStudio({
                 : "text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-white"
             }`}
           >
-            Progression Paths ({paths.length})
+            Curriculum Stages ({paths.length})
           </button>
         </div>
       </div>
@@ -532,7 +610,7 @@ export function AdminContentStudio({
                   required
                   value={lessonStyle}
                   onChange={(e) => setLessonStyle(e.target.value)}
-                  placeholder="Hatha / Bodyweight Skill"
+                  placeholder="Classical Hatha / Bodyweight Skill"
                   className={INPUT_CLASS}
                 />
               </div>
@@ -563,10 +641,47 @@ export function AdminContentStudio({
               </div>
             </div>
 
-            {/* Progression Path, Step Order, Prerequisite, Duration */}
+            {/* Practice Group & Supervision Level */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className={LABEL_CLASS}>Classical Practice Group</label>
+                <input
+                  type="text"
+                  required
+                  list="canonical-practice-groups"
+                  value={lessonPracticeGroup}
+                  onChange={(e) => setLessonPracticeGroup(e.target.value)}
+                  placeholder="e.g., Bandhas (Psychic Locks)"
+                  className={INPUT_CLASS}
+                />
+                <datalist id="canonical-practice-groups">
+                  {CANONICAL_PRACTICE_GROUPS.map((grp) => (
+                    <option key={grp} value={grp} />
+                  ))}
+                </datalist>
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Supervision &amp; Safety Level</label>
+                <select
+                  value={lessonSupervision}
+                  onChange={(e) =>
+                    setLessonSupervision(e.target.value as FitnessSupervisionLevel)
+                  }
+                  className={INPUT_CLASS}
+                >
+                  {FITNESS_SUPERVISION_LEVELS.map((lvl) => (
+                    <option key={lvl} value={lvl}>
+                      {lvl}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Progression Path, Step Order, Duration */}
             <div className="grid gap-3 sm:grid-cols-4">
               <div className="sm:col-span-2">
-                <label className={LABEL_CLASS}>Progression Path (optional)</label>
+                <label className={LABEL_CLASS}>Curriculum Stage / Path (optional)</label>
                 <select
                   value={lessonPathId}
                   onChange={(e) => setLessonPathId(e.target.value)}
@@ -575,7 +690,7 @@ export function AdminContentStudio({
                   <option value="">— Standalone Studio Session —</option>
                   {paths.map((p) => (
                     <option key={p.id} value={p.id}>
-                      [{p.discipline}] {p.titleEn}
+                      [Stage {p.stageNumber} • {p.discipline}] {p.titleEn}
                     </option>
                   ))}
                 </select>
@@ -606,23 +721,35 @@ export function AdminContentStudio({
               </div>
             </div>
 
+            {/* Primary Prerequisite, Hard Gate Checkbox & Sanskrit Name */}
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className={LABEL_CLASS}>Primary Prerequisite Pose / Skill</label>
+                <label className={LABEL_CLASS}>Primary Prerequisite Pose / Bandha</label>
                 <select
                   value={lessonPrereqId}
                   onChange={(e) => setLessonPrereqId(e.target.value)}
                   className={INPUT_CLASS}
                 >
-                  <option value="">— Primary / Foundational Pose (No Prerequisite) —</option>
+                  <option value="">— Foundational Entry Pose (No Prerequisite) —</option>
                   {lessons
                     .filter((item) => item.id !== editingLessonId)
                     .map((item) => (
                       <option key={item.id} value={item.id}>
-                        Step {item.stepOrder}: {item.titleEn} ({item.discipline})
+                        {item.pathStageNumber ? `S${item.pathStageNumber}` : item.discipline} • Step{" "}
+                        {item.stepOrder}: {item.titleEn}
                       </option>
                     ))}
                 </select>
+
+                <label className="mt-2 inline-flex items-center gap-2 text-[11px] font-medium text-stone-700 dark:text-stone-300">
+                  <input
+                    type="checkbox"
+                    checked={lessonRequiresPrereqMastery}
+                    onChange={(e) => setLessonRequiresPrereqMastery(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded accent-amber-500"
+                  />
+                  Enforce hard prerequisite mastery gate before active practice logging
+                </label>
               </div>
               <div>
                 <label className={LABEL_CLASS}>Sanskrit / Technical Name</label>
@@ -630,7 +757,7 @@ export function AdminContentStudio({
                   type="text"
                   value={lessonSanskrit}
                   onChange={(e) => setLessonSanskrit(e.target.value)}
-                  placeholder="e.g., शीर्षासन • Salamba Shirshasana"
+                  placeholder="e.g., सालम्ब शीर्षासन • Salamba Sirshasana"
                   className={INPUT_CLASS}
                 />
               </div>
@@ -680,13 +807,86 @@ export function AdminContentStudio({
               </div>
             </div>
 
+            {/* Contra-indications, Counterpose & Cross-Discipline Bridges */}
+            <div className="space-y-4 rounded-2xl border border-stone-200 bg-stone-50/90 p-4 dark:border-stone-800 dark:bg-stone-950/70">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className={LABEL_CLASS}>
+                    Contra-indications (English — one per line)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={lessonContraEnText}
+                    onChange={(e) => setLessonContraEnText(e.target.value)}
+                    placeholder="Avoid with uncontrolled hypertension or glaucoma..."
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLASS}>
+                    सावधानियाँ / निषेध (हिन्दी — प्रति पंक्ति एक)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={lessonContraHiText}
+                    onChange={(e) => setLessonContraHiText(e.target.value)}
+                    placeholder="अनियंत्रित उच्च रक्तचाप या ग्लूकोमा में अभ्यास न करें..."
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className={LABEL_CLASS}>Recommended Counterpose Lesson</label>
+                  <select
+                    value={lessonCounterposeSlug}
+                    onChange={(e) => setLessonCounterposeSlug(e.target.value)}
+                    className={INPUT_CLASS}
+                  >
+                    <option value="">— None —</option>
+                    {lessons.map((item) => (
+                      <option key={item.id} value={item.slug}>
+                        {item.titleEn} ({item.slug})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <span className={LABEL_CLASS}>
+                    Complementary / Cross-Discipline Bridges ({lessonComplementarySlugs.length})
+                  </span>
+                  <div className="mt-1.5 flex max-h-24 flex-wrap gap-1.5 overflow-y-auto pr-1">
+                    {lessons.map((item) => {
+                      const active = lessonComplementarySlugs.includes(item.slug);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => toggleComplementarySlug(item.slug)}
+                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                            active
+                              ? "border-violet-500 bg-violet-500/20 text-violet-900 dark:border-violet-400 dark:text-violet-100"
+                              : "border-stone-300 bg-white text-stone-600 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-400"
+                          }`}
+                        >
+                          [{item.discipline}] {item.titleEn}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {/* YouTube URL / ID + Live Preview & Optional Media URLs */}
             <div className="rounded-2xl border border-stone-200 bg-stone-50/90 p-4 dark:border-stone-800 dark:bg-stone-950/80">
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-3">
                   <div>
                     <label className="block text-xs font-semibold text-amber-800 dark:text-amber-200">
-                      YouTube URL or 11-Char Video ID (Zero Cloud Video Hosting Cost)
+                      YouTube URL or 11-Char Video ID
                     </label>
                     <input
                       type="text"
@@ -765,7 +965,7 @@ export function AdminContentStudio({
               </div>
             </div>
 
-            {/* Interactive Anatomy Multi-Select Chips */}
+            {/* Interactive Anatomy + Chakra/Nadi Multi-Select Chips */}
             <div className="space-y-4 rounded-2xl border border-stone-200 bg-stone-50/90 p-4 dark:border-stone-800 dark:bg-stone-950/70">
               <div>
                 <div className="text-xs font-semibold text-orange-800 dark:text-orange-200">
@@ -841,11 +1041,35 @@ export function AdminContentStudio({
                   })}
                 </div>
               </div>
+
+              <div>
+                <div className="text-xs font-semibold text-violet-800 dark:text-violet-200">
+                  Target Chakras &amp; Nadis ({lessonChakras.length} selected)
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {CANONICAL_CHAKRA_KEYS.map((key) => {
+                    const active = lessonChakras.includes(key);
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => toggleChakra(key)}
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                          active
+                            ? "border-violet-500 bg-violet-500/20 text-violet-950 dark:border-violet-400 dark:bg-violet-500/25 dark:text-violet-100"
+                            : "border-stone-300 bg-white text-stone-600 hover:border-stone-400 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-400 dark:hover:border-stone-600"
+                        }`}
+                      >
+                        {CANONICAL_CHAKRA_CATALOG[key].labelEn}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             {/* Bilingual Kindle Reader Sections Editor */}
             <div className="grid gap-4 md:grid-cols-2">
-              {/* English Sections */}
               <div className="space-y-3 rounded-2xl border border-stone-200 bg-stone-50/90 p-4 dark:border-stone-800 dark:bg-stone-950/70">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-amber-800 dark:text-amber-200">
@@ -857,7 +1081,7 @@ export function AdminContentStudio({
                       setSectionsEn((prev) => [
                         ...prev,
                         {
-                          heading: `${prev.length + 1}. Alignment & Breath`,
+                          heading: `${prev.length + 1}. Breathing Synchronization`,
                           body: "",
                           cuesText: "",
                         },
@@ -930,7 +1154,6 @@ export function AdminContentStudio({
                 ))}
               </div>
 
-              {/* Hindi Sections */}
               <div className="space-y-3 rounded-2xl border border-stone-200 bg-stone-50/90 p-4 dark:border-stone-800 dark:bg-stone-950/70">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-amber-800 dark:text-amber-200">
@@ -942,7 +1165,7 @@ export function AdminContentStudio({
                       setSectionsHi((prev) => [
                         ...prev,
                         {
-                          heading: `${prev.length + 1}. संरेखण एवं श्वास विधि`,
+                          heading: `${prev.length + 1}. श्वसन समन्वय`,
                           body: "",
                           cuesText: "",
                         },
@@ -1046,7 +1269,7 @@ export function AdminContentStudio({
             <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
               Catalog Lessons (Global + Workspace)
             </h3>
-            <div className="max-h-[780px] space-y-2.5 overflow-y-auto pr-1">
+            <div className="max-h-[960px] space-y-2.5 overflow-y-auto pr-1">
               {lessons.map((item) => (
                 <div
                   key={item.id}
@@ -1056,6 +1279,7 @@ export function AdminContentStudio({
                     <div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono text-[10px] text-amber-800 dark:text-amber-300">
+                          {item.pathStageNumber ? `Stage ${item.pathStageNumber} • ` : ""}
                           {item.discipline} • Step {item.stepOrder}
                         </span>
                         <span
@@ -1072,7 +1296,7 @@ export function AdminContentStudio({
                         {item.titleEn}
                       </div>
                       <div className="text-[11px] text-stone-600 dark:text-stone-400">
-                        {item.titleHi}
+                        {item.practiceGroup}
                       </div>
                     </div>
                   </div>
@@ -1114,14 +1338,14 @@ export function AdminContentStudio({
           </div>
         </div>
       ) : (
-        /* ---------------- Progression Paths Tab ---------------- */
+        /* ---------------- Curriculum Stages / Paths Tab ---------------- */
         <div className="grid gap-8 lg:grid-cols-12">
           <form onSubmit={handleSavePath} className="space-y-4 lg:col-span-7">
             <div className="flex items-center justify-between rounded-2xl border border-stone-200 bg-stone-50/90 px-4 py-3 dark:border-stone-800 dark:bg-stone-950/70">
               <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">
                 {editingPathId
-                  ? "Edit Workspace Progression Path"
-                  : "Create Workspace Progression Path"}
+                  ? "Edit Workspace Curriculum Stage / Path"
+                  : "Create Workspace Curriculum Stage / Path"}
               </span>
               {editingPathId && (
                 <button
@@ -1134,7 +1358,19 @@ export function AdminContentStudio({
               )}
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-5">
+              <div>
+                <label className={LABEL_CLASS}>Stage #</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={12}
+                  required
+                  value={pathStageNumber}
+                  onChange={(e) => setPathStageNumber(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </div>
               <div>
                 <label className={LABEL_CLASS}>Sub-Module</label>
                 <select
@@ -1187,6 +1423,24 @@ export function AdminContentStudio({
               </div>
             </div>
 
+            <div>
+              <label className={LABEL_CLASS}>Prerequisite Curriculum Stage (optional)</label>
+              <select
+                value={pathPrerequisiteId}
+                onChange={(e) => setPathPrerequisiteId(e.target.value)}
+                className={INPUT_CLASS}
+              >
+                <option value="">— Entry Stage (No Prior Stage Required) —</option>
+                {paths
+                  .filter((p) => p.id !== editingPathId)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      Stage {p.stageNumber}: {p.titleEn}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className={LABEL_CLASS}>Path Title (EN)</label>
@@ -1195,7 +1449,7 @@ export function AdminContentStudio({
                   required
                   value={pathTitleEn}
                   onChange={(e) => setPathTitleEn(e.target.value)}
-                  placeholder="e.g., Hatha Arm Balance Progression"
+                  placeholder="e.g., Stage 4: Hatha Arm Balance Progression"
                   className={INPUT_CLASS}
                 />
               </div>
@@ -1206,7 +1460,7 @@ export function AdminContentStudio({
                   required
                   value={pathTitleHi}
                   onChange={(e) => setPathTitleHi(e.target.value)}
-                  placeholder="उदा., हठ बाहु-संतुलन प्रगति पथ"
+                  placeholder="उदा., चरण 4: हठ बाहु-संतुलन प्रगति पथ"
                   className={INPUT_CLASS}
                 />
               </div>
@@ -1215,7 +1469,7 @@ export function AdminContentStudio({
             <div>
               <label className={LABEL_CLASS}>Description (EN)</label>
               <textarea
-                rows={3}
+                rows={2}
                 required
                 value={pathDescEn}
                 onChange={(e) => setPathDescEn(e.target.value)}
@@ -1226,12 +1480,33 @@ export function AdminContentStudio({
             <div>
               <label className={LABEL_CLASS}>विवरण (HI)</label>
               <textarea
-                rows={3}
+                rows={2}
                 required
                 value={pathDescHi}
                 onChange={(e) => setPathDescHi(e.target.value)}
                 className={INPUT_CLASS}
               />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className={LABEL_CLASS}>Pedagogical Focus (EN, optional)</label>
+                <input
+                  type="text"
+                  value={pathPedagogicalEn}
+                  onChange={(e) => setPathPedagogicalEn(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>शैक्षणिक उद्देश्य (HI, optional)</label>
+                <input
+                  type="text"
+                  value={pathPedagogicalHi}
+                  onChange={(e) => setPathPedagogicalHi(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </div>
             </div>
 
             <div>
@@ -1259,14 +1534,14 @@ export function AdminContentStudio({
                 disabled={busy}
                 className="rounded-full bg-amber-400 px-6 py-2.5 text-xs font-bold text-stone-950 transition hover:bg-amber-300 disabled:opacity-50"
               >
-                {busy ? "Saving..." : editingPathId ? "Update Path" : "Create Progression Path"}
+                {busy ? "Saving..." : editingPathId ? "Update Stage" : "Create Curriculum Stage"}
               </button>
             </div>
           </form>
 
           <div className="space-y-3 lg:col-span-5">
             <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-              Active Progression Paths
+              Active Curriculum Stages &amp; Paths
             </h3>
             {paths.map((p) => (
               <div
@@ -1275,7 +1550,7 @@ export function AdminContentStudio({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[11px] text-amber-800 dark:text-amber-300">
-                    {p.discipline} • {p.style} • {p.lessonCount} steps
+                    Stage {p.stageNumber} • {p.discipline} • {p.lessonCount} steps
                   </span>
                   <span
                     className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
@@ -1298,6 +1573,8 @@ export function AdminContentStudio({
                       type="button"
                       onClick={() => {
                         setEditingPathId(p.id);
+                        setPathStageNumber(String(p.stageNumber));
+                        setPathPrerequisiteId(p.prerequisitePathId ?? "");
                         setPathDiscipline(p.discipline);
                         setPathStyle(p.style);
                         setPathDifficulty(p.difficulty);
@@ -1305,6 +1582,8 @@ export function AdminContentStudio({
                         setPathTitleHi(p.titleHi);
                         setPathDescEn(p.descriptionEn);
                         setPathDescHi(p.descriptionHi);
+                        setPathPedagogicalEn(p.pedagogicalFocusEn ?? "");
+                        setPathPedagogicalHi(p.pedagogicalFocusHi ?? "");
                         setPathWeeks(String(p.estimatedWeeks));
                         setPathCoverUrl(p.coverImageUrl ?? "");
                         setPathPublished(p.isPublished);

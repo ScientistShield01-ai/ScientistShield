@@ -6,12 +6,14 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import {
+  CanonicalChakraKeySchema,
   CanonicalMuscleKeySchema,
   CanonicalOrganKeySchema,
   FITNESS_STUDIO_TITLE,
   FitnessLanguageSchema,
   FitnessReaderSectionSchema,
   type AdminDeleteFitnessEntityResponse,
+  type CanonicalChakraKey,
   type CanonicalMuscleKey,
   type CanonicalOrganKey,
   type FitnessCatalogFilterQuery,
@@ -27,6 +29,7 @@ import {
   type FitnessPathSummary,
   type FitnessPublicShowcaseResponse,
   type FitnessReaderSection,
+  type FitnessRelatedLessonSummary,
   type FitnessUserProgressSummary,
   type ParsedAdminCreateFitnessLessonRequest,
   type ParsedAdminCreateFitnessPathRequest,
@@ -47,19 +50,48 @@ import type { AuthenticatedRequestUser } from "../core";
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+type PathBasicRef = {
+  id: string;
+  stageNumber: number;
+  slug: string;
+  titleEn: string;
+  titleHi: string;
+};
+
 type LessonWithRelations = FitnessLesson & {
-  path?: {
+  path?: PathBasicRef | null;
+  primaryPrerequisite?: FitnessLesson | null;
+};
+
+type PathWithLessons = FitnessPath & {
+  prerequisitePath?: {
     id: string;
     slug: string;
     titleEn: string;
     titleHi: string;
   } | null;
-  primaryPrerequisite?: FitnessLesson | null;
-};
-
-type PathWithLessons = FitnessPath & {
   lessons: LessonWithRelations[];
 };
+
+const LESSON_RELATION_INCLUDE = {
+  path: {
+    select: {
+      id: true,
+      stageNumber: true,
+      slug: true,
+      titleEn: true,
+      titleHi: true,
+    },
+  },
+  primaryPrerequisite: true,
+} as const;
+
+const PREREQ_PATH_SELECT = {
+  id: true,
+  slug: true,
+  titleEn: true,
+  titleHi: true,
+} as const;
 
 /**
  * Domain service for the `fitness` bounded context
@@ -86,55 +118,60 @@ export class FitnessService {
         isPublished: true,
       },
       include: {
+        prerequisitePath: {
+          select: PREREQ_PATH_SELECT,
+        },
         lessons: {
           where: {
             tenantId: null,
             isPublished: true,
           },
-          include: {
-            path: {
-              select: { id: true, slug: true, titleEn: true, titleHi: true },
-            },
-            primaryPrerequisite: true,
-          },
+          include: LESSON_RELATION_INCLUDE,
           orderBy: [{ stepOrder: "asc" }, { createdAt: "asc" }],
         },
       },
-      orderBy: [{ createdAt: "asc" }],
+      orderBy: [{ stageNumber: "asc" }, { createdAt: "asc" }],
     });
 
     const emptyProgressMap = new Map<string, FitnessLessonProgress>();
     const mappedPaths = globalPaths.map((path) =>
-      this.mapPathSummary(path, emptyProgressMap),
+      this.mapPathSummary(path, emptyProgressMap, false),
     );
 
     const allGlobalLessons = globalPaths.flatMap((path) => path.lessons);
+    const globalLessonBySlug = new Map<string, LessonWithRelations>(
+      allGlobalLessons.map((lesson) => [lesson.slug, lesson]),
+    );
     const disciplineCounts = this.computeDisciplineCounts(allGlobalLessons);
 
-    // Build full interactive sample lessons (one per discipline + full Hatha mastery target)
+    // Build rich interactive sample lessons across the 6-Stage APMB Curriculum + Calisthenics
     const sampleCandidates: LessonWithRelations[] = [];
-    const shirshasana = allGlobalLessons.find(
-      (lesson) =>
-        lesson.discipline === "YOGA" &&
-        (lesson.slug.includes("shirshasana") || lesson.stepOrder === 4),
+    const stage1Foundation = allGlobalLessons.find(
+      (l) => l.path?.stageNumber === 1 && l.stepOrder === 1,
     );
-    const yogaFoundation = allGlobalLessons.find(
-      (lesson) => lesson.discipline === "YOGA" && lesson.stepOrder === 1,
+    const sirshasana = allGlobalLessons.find(
+      (l) =>
+        l.discipline === "YOGA" &&
+        (l.slug.includes("sirshasana") || l.slug.includes("shirshasana")),
     );
+    const kumbhaka = allGlobalLessons.find((l) => l.slug.includes("kumbhaka"));
     const calisthenicsFeatured = allGlobalLessons.find(
-      (lesson) =>
-        lesson.discipline === "CALISTHENICS" &&
-        (lesson.stepOrder === 4 || lesson.stepOrder === 1),
+      (l) => l.discipline === "CALISTHENICS" && (l.stepOrder === 4 || l.stepOrder === 1),
     );
-    const meditationFeatured = allGlobalLessons.find(
-      (lesson) => lesson.discipline === "MEDITATION",
+    const nadiShodhana = allGlobalLessons.find(
+      (l) => l.discipline === "MEDITATION" && l.stepOrder === 1,
+    );
+    const shatkarmaTheory = allGlobalLessons.find(
+      (l) => l.supervisionLevel === "IN_PERSON_GURU_ONLY",
     );
 
     for (const candidate of [
-      shirshasana,
-      yogaFoundation,
+      stage1Foundation,
+      sirshasana,
+      kumbhaka,
       calisthenicsFeatured,
-      meditationFeatured,
+      nadiShodhana,
+      shatkarmaTheory,
     ]) {
       if (candidate && !sampleCandidates.some((item) => item.id === candidate.id)) {
         sampleCandidates.push(candidate);
@@ -149,7 +186,26 @@ export class FitnessService {
       const siblingSteps = lesson.pathId
         ? (globalPaths.find((p) => p.id === lesson.pathId)?.lessons ?? [lesson])
         : [lesson];
-      return this.mapLessonDetail(lesson, siblingSteps, emptyProgressMap);
+
+      const counterpose = lesson.counterposeSlug
+        ? (globalLessonBySlug.get(lesson.counterposeSlug) ?? null)
+        : null;
+      const complementary = this.parseStringArray(lesson.complementarySlugs)
+        .map((slug) => globalLessonBySlug.get(slug))
+        .filter(
+          (item): item is LessonWithRelations =>
+            item !== undefined && item.id !== lesson.id,
+        );
+
+      return this.mapLessonDetail(
+        lesson,
+        siblingSteps,
+        emptyProgressMap,
+        null,
+        counterpose,
+        complementary,
+        false,
+      );
     });
 
     return {
@@ -181,28 +237,25 @@ export class FitnessService {
       this.db.fitnessPath.findMany({
         where: visibilityWhere,
         include: {
+          prerequisitePath: {
+            select: PREREQ_PATH_SELECT,
+          },
           lessons: {
             where: visibilityWhere,
-            include: {
-              path: {
-                select: { id: true, slug: true, titleEn: true, titleHi: true },
-              },
-              primaryPrerequisite: true,
-            },
+            include: LESSON_RELATION_INCLUDE,
             orderBy: [{ stepOrder: "asc" }, { createdAt: "asc" }],
           },
         },
-        orderBy: [{ discipline: "asc" }, { createdAt: "asc" }],
+        orderBy: [{ stageNumber: "asc" }, { createdAt: "asc" }],
       }),
       this.db.fitnessLesson.findMany({
         where: visibilityWhere,
-        include: {
-          path: {
-            select: { id: true, slug: true, titleEn: true, titleHi: true },
-          },
-          primaryPrerequisite: true,
-        },
-        orderBy: [{ stepOrder: "asc" }, { createdAt: "asc" }],
+        include: LESSON_RELATION_INCLUDE,
+        orderBy: [
+          { path: { stageNumber: "asc" } },
+          { stepOrder: "asc" },
+          { createdAt: "asc" },
+        ],
       }),
       this.db.fitnessLessonProgress.findMany({
         where: {
@@ -219,7 +272,9 @@ export class FitnessService {
       scopedProgressRows.map((row) => [row.lessonId, row]),
     );
 
-    const mappedPaths = paths.map((path) => this.mapPathSummary(path, progressMap));
+    const mappedPaths = paths.map((path) =>
+      this.mapPathSummary(path, progressMap, true),
+    );
     const disciplineCounts = this.computeDisciplineCounts(standaloneOrAllLessons);
 
     let totalPracticeSessions = 0;
@@ -245,14 +300,14 @@ export class FitnessService {
       scopedProgressRows.filter((row) => row.practiceCount > 0),
     );
 
-    // Build Continue Practicing shelf: recent IN_PROGRESS lessons first, then foundational steps
+    // Build Continue Practicing shelf: recent IN_PROGRESS lessons first, then unlocked foundational steps
     const lessonById = new Map(standaloneOrAllLessons.map((l) => [l.id, l]));
     const continueCandidates: LessonWithRelations[] = [];
 
     for (const progress of scopedProgressRows) {
       if (progress.status === "IN_PROGRESS") {
         const found = lessonById.get(progress.lessonId);
-        if (found) {
+        if (found && found.supervisionLevel !== "IN_PERSON_GURU_ONLY") {
           continueCandidates.push(found);
         }
       }
@@ -261,8 +316,11 @@ export class FitnessService {
     if (continueCandidates.length < 4) {
       for (const lesson of standaloneOrAllLessons) {
         const status = progressMap.get(lesson.id)?.status ?? "NOT_STARTED";
+        const isLocked = this.computeIsPrerequisiteLocked(lesson, progressMap, true);
         if (
           status !== "MASTERED" &&
+          !isLocked &&
+          lesson.supervisionLevel !== "IN_PERSON_GURU_ONLY" &&
           !continueCandidates.some((existing) => existing.id === lesson.id)
         ) {
           continueCandidates.push(lesson);
@@ -287,7 +345,7 @@ export class FitnessService {
       disciplineCounts,
       continuePracticing: continueCandidates
         .slice(0, 4)
-        .map((lesson) => this.mapLessonCard(lesson, progressMap)),
+        .map((lesson) => this.mapLessonCard(lesson, progressMap, true)),
       paths: mappedPaths,
     };
   }
@@ -305,8 +363,47 @@ export class FitnessService {
         visibilityWhere,
         ...(query.discipline ? [{ discipline: query.discipline }] : []),
         ...(query.difficulty ? [{ difficulty: query.difficulty }] : []),
+        ...(query.stageNumber !== undefined ? [{ stageNumber: query.stageNumber }] : []),
         ...(query.style
           ? [{ style: { equals: query.style, mode: "insensitive" as const } }]
+          : []),
+        ...(query.practiceGroup
+          ? [
+              {
+                lessons: {
+                  some: {
+                    practiceGroup: {
+                      contains: query.practiceGroup,
+                      mode: "insensitive" as const,
+                    },
+                  },
+                },
+              },
+            ]
+          : []),
+        ...(query.supervisionLevel
+          ? [
+              {
+                lessons: {
+                  some: {
+                    supervisionLevel: query.supervisionLevel,
+                  },
+                },
+              },
+            ]
+          : []),
+        ...(query.chakra
+          ? [
+              {
+                lessons: {
+                  some: {
+                    targetChakras: {
+                      array_contains: [query.chakra],
+                    },
+                  },
+                },
+              },
+            ]
           : []),
         ...(searchClause
           ? [
@@ -316,6 +413,18 @@ export class FitnessService {
                   { titleHi: { contains: searchClause, mode: "insensitive" as const } },
                   { descriptionEn: { contains: searchClause, mode: "insensitive" as const } },
                   { descriptionHi: { contains: searchClause, mode: "insensitive" as const } },
+                  {
+                    pedagogicalFocusEn: {
+                      contains: searchClause,
+                      mode: "insensitive" as const,
+                    },
+                  },
+                  {
+                    pedagogicalFocusHi: {
+                      contains: searchClause,
+                      mode: "insensitive" as const,
+                    },
+                  },
                   { style: { contains: searchClause, mode: "insensitive" as const } },
                 ],
               },
@@ -328,18 +437,16 @@ export class FitnessService {
       this.db.fitnessPath.findMany({
         where,
         include: {
+          prerequisitePath: {
+            select: PREREQ_PATH_SELECT,
+          },
           lessons: {
             where: visibilityWhere,
-            include: {
-              path: {
-                select: { id: true, slug: true, titleEn: true, titleHi: true },
-              },
-              primaryPrerequisite: true,
-            },
+            include: LESSON_RELATION_INCLUDE,
             orderBy: [{ stepOrder: "asc" }, { createdAt: "asc" }],
           },
         },
-        orderBy: [{ discipline: "asc" }, { createdAt: "asc" }],
+        orderBy: [{ stageNumber: "asc" }, { createdAt: "asc" }],
       }),
       this.db.fitnessLessonProgress.findMany({
         where: {
@@ -352,7 +459,7 @@ export class FitnessService {
     const progressMap = new Map(progressRows.map((row) => [row.lessonId, row]));
 
     return {
-      paths: paths.map((path) => this.mapPathSummary(path, progressMap)),
+      paths: paths.map((path) => this.mapPathSummary(path, progressMap, true)),
     };
   }
 
@@ -370,14 +477,12 @@ export class FitnessService {
       this.db.fitnessPath.findMany({
         where: lookupWhere,
         include: {
+          prerequisitePath: {
+            select: PREREQ_PATH_SELECT,
+          },
           lessons: {
             where: visibilityWhere,
-            include: {
-              path: {
-                select: { id: true, slug: true, titleEn: true, titleHi: true },
-              },
-              primaryPrerequisite: true,
-            },
+            include: LESSON_RELATION_INCLUDE,
             orderBy: [{ stepOrder: "asc" }, { createdAt: "asc" }],
           },
         },
@@ -401,7 +506,7 @@ export class FitnessService {
     }
 
     const progressMap = new Map(progressRows.map((row) => [row.lessonId, row]));
-    return this.mapPathSummary(selected, progressMap);
+    return this.mapPathSummary(selected, progressMap, true);
   }
 
   async listLessons(
@@ -418,6 +523,25 @@ export class FitnessService {
         ...(query.discipline ? [{ discipline: query.discipline }] : []),
         ...(query.difficulty ? [{ difficulty: query.difficulty }] : []),
         ...(query.pathId ? [{ pathId: query.pathId }] : []),
+        ...(query.stageNumber !== undefined
+          ? [{ path: { stageNumber: query.stageNumber } }]
+          : []),
+        ...(query.practiceGroup
+          ? [
+              {
+                practiceGroup: {
+                  contains: query.practiceGroup,
+                  mode: "insensitive" as const,
+                },
+              },
+            ]
+          : []),
+        ...(query.supervisionLevel
+          ? [{ supervisionLevel: query.supervisionLevel }]
+          : []),
+        ...(query.chakra
+          ? [{ targetChakras: { array_contains: [query.chakra] } }]
+          : []),
         ...(query.style
           ? [{ style: { equals: query.style, mode: "insensitive" as const } }]
           : []),
@@ -438,6 +562,12 @@ export class FitnessService {
                       mode: "insensitive" as const,
                     },
                   },
+                  {
+                    practiceGroup: {
+                      contains: searchClause,
+                      mode: "insensitive" as const,
+                    },
+                  },
                   { style: { contains: searchClause, mode: "insensitive" as const } },
                   { category: { contains: searchClause, mode: "insensitive" as const } },
                 ],
@@ -450,13 +580,12 @@ export class FitnessService {
     const [lessons, progressRows] = await Promise.all([
       this.db.fitnessLesson.findMany({
         where,
-        include: {
-          path: {
-            select: { id: true, slug: true, titleEn: true, titleHi: true },
-          },
-          primaryPrerequisite: true,
-        },
-        orderBy: [{ discipline: "asc" }, { stepOrder: "asc" }, { createdAt: "asc" }],
+        include: LESSON_RELATION_INCLUDE,
+        orderBy: [
+          { path: { stageNumber: "asc" } },
+          { stepOrder: "asc" },
+          { createdAt: "asc" },
+        ],
       }),
       this.db.fitnessLessonProgress.findMany({
         where: {
@@ -469,7 +598,7 @@ export class FitnessService {
     const progressMap = new Map(progressRows.map((row) => [row.lessonId, row]));
 
     return {
-      lessons: lessons.map((lesson) => this.mapLessonCard(lesson, progressMap)),
+      lessons: lessons.map((lesson) => this.mapLessonCard(lesson, progressMap, true)),
     };
   }
 
@@ -485,12 +614,7 @@ export class FitnessService {
 
     const candidates = await this.db.fitnessLesson.findMany({
       where: lookupWhere,
-      include: {
-        path: {
-          select: { id: true, slug: true, titleEn: true, titleHi: true },
-        },
-        primaryPrerequisite: true,
-      },
+      include: LESSON_RELATION_INCLUDE,
     });
 
     const lesson =
@@ -503,29 +627,66 @@ export class FitnessService {
       });
     }
 
-    const [siblingSteps, dependentLessons, progressRows] = await Promise.all([
-      lesson.pathId
-        ? this.db.fitnessLesson.findMany({
-            where: {
-              AND: [visibilityWhere, { pathId: lesson.pathId }],
-            },
-            orderBy: [{ stepOrder: "asc" }, { createdAt: "asc" }],
-          })
-        : Promise.resolve([lesson]),
-      this.db.fitnessLesson.findMany({
-        where: {
-          AND: [visibilityWhere, { primaryPrerequisiteId: lesson.id }],
-        },
-        orderBy: [{ stepOrder: "asc" }, { createdAt: "asc" }],
-        take: 1,
-      }),
-      this.db.fitnessLessonProgress.findMany({
-        where: {
-          tenantId: principal.tenantId,
-          userId: principal.userId,
-        },
-      }),
-    ]);
+    const complementarySlugs = this.parseStringArray(lesson.complementarySlugs);
+    const relatedSlugs = Array.from(
+      new Set(
+        [lesson.counterposeSlug, ...complementarySlugs].filter(
+          (slug): slug is string => Boolean(slug && slug.trim().length > 0),
+        ),
+      ),
+    );
+
+    const [siblingSteps, dependentLessons, relatedCandidates, progressRows] =
+      await Promise.all([
+        lesson.pathId
+          ? this.db.fitnessLesson.findMany({
+              where: {
+                AND: [visibilityWhere, { pathId: lesson.pathId }],
+              },
+              orderBy: [{ stepOrder: "asc" }, { createdAt: "asc" }],
+            })
+          : Promise.resolve([lesson]),
+        this.db.fitnessLesson.findMany({
+          where: {
+            AND: [visibilityWhere, { primaryPrerequisiteId: lesson.id }],
+          },
+          orderBy: [{ stepOrder: "asc" }, { createdAt: "asc" }],
+          take: 1,
+        }),
+        relatedSlugs.length > 0
+          ? this.db.fitnessLesson.findMany({
+              where: {
+                AND: [visibilityWhere, { slug: { in: relatedSlugs } }],
+              },
+              include: LESSON_RELATION_INCLUDE,
+            })
+          : Promise.resolve([]),
+        this.db.fitnessLessonProgress.findMany({
+          where: {
+            tenantId: principal.tenantId,
+            userId: principal.userId,
+          },
+        }),
+      ]);
+
+    const relatedBySlug = new Map<string, LessonWithRelations>();
+    for (const candidate of relatedCandidates) {
+      const existing = relatedBySlug.get(candidate.slug);
+      if (!existing || candidate.tenantId === principal.tenantId) {
+        relatedBySlug.set(candidate.slug, candidate);
+      }
+    }
+
+    const counterpose = lesson.counterposeSlug
+      ? (relatedBySlug.get(lesson.counterposeSlug) ?? null)
+      : null;
+
+    const complementaryLessons = complementarySlugs
+      .map((slug) => relatedBySlug.get(slug))
+      .filter(
+        (item): item is LessonWithRelations =>
+          item !== undefined && item.id !== lesson.id,
+      );
 
     const progressMap = new Map(progressRows.map((row) => [row.lessonId, row]));
     return this.mapLessonDetail(
@@ -533,6 +694,9 @@ export class FitnessService {
       siblingSteps,
       progressMap,
       dependentLessons[0] ?? null,
+      counterpose,
+      complementaryLessons,
+      true,
     );
   }
 
@@ -548,7 +712,17 @@ export class FitnessService {
       where: {
         AND: [{ id: lessonId }, visibilityWhere],
       },
-      select: { id: true },
+      include: {
+        primaryPrerequisite: {
+          select: {
+            id: true,
+            slug: true,
+            stepOrder: true,
+            titleEn: true,
+            titleHi: true,
+          },
+        },
+      },
     });
 
     if (!lesson) {
@@ -556,6 +730,60 @@ export class FitnessService {
         code: "FITNESS_LESSON_NOT_FOUND",
         message: "Target fitness lesson does not exist or is not visible to your workspace",
       });
+    }
+
+    const isPassiveResetToNotStarted =
+      input.status === "NOT_STARTED" &&
+      !input.incrementPractice &&
+      input.practiceMinutes === 0;
+
+    // SAFETY RULE 1: Classical Shatkarma theory / invasive techniques requiring in-person Guru
+    if (
+      lesson.supervisionLevel === "IN_PERSON_GURU_ONLY" &&
+      !isPassiveResetToNotStarted
+    ) {
+      throw new BadRequestException({
+        code: "SUPERVISION_REQUIRED_THEORY_ONLY",
+        message: `"${lesson.titleEn}" is presented strictly for theoretical and educational study. Invasive classical Shatkarmas require qualified in-person Guru supervision and cannot be logged for self-guided practice.`,
+        details: {
+          lessonId: lesson.id,
+          slug: lesson.slug,
+          supervisionLevel: lesson.supervisionLevel,
+        },
+      });
+    }
+
+    // SAFETY RULE 2: Hard prerequisite gate (e.g., Maha Bandha before Kumbhaka, Sarvangasana before Sirshasana)
+    if (
+      lesson.requiresMasteryOfPrerequisite &&
+      lesson.primaryPrerequisiteId &&
+      !isPassiveResetToNotStarted
+    ) {
+      const prereqProgress = await this.db.fitnessLessonProgress.findUnique({
+        where: {
+          tenantId_userId_lessonId: {
+            tenantId: principal.tenantId,
+            userId: principal.userId,
+            lessonId: lesson.primaryPrerequisiteId,
+          },
+        },
+        select: { status: true },
+      });
+
+      if (!prereqProgress || prereqProgress.status !== "MASTERED") {
+        const prereqTitle =
+          lesson.primaryPrerequisite?.titleEn ?? "the required prerequisite lesson";
+        throw new ForbiddenException({
+          code: "PREREQUISITE_BANDHA_OR_POSE_NOT_MASTERED",
+          message: `Prerequisite mastery required: you must master "${prereqTitle}" before logging active practice or mastery on "${lesson.titleEn}".`,
+          details: {
+            lessonId: lesson.id,
+            prerequisiteLessonId: lesson.primaryPrerequisiteId,
+            prerequisiteSlug: lesson.primaryPrerequisite?.slug ?? null,
+            prerequisiteTitleEn: prereqTitle,
+          },
+        });
+      }
     }
 
     const existing = await this.db.fitnessLessonProgress.findUnique({
@@ -627,6 +855,11 @@ export class FitnessService {
     principal: AuthenticatedRequestUser,
     input: ParsedAdminCreateFitnessPathRequest,
   ): Promise<FitnessPathSummary> {
+    await this.validatePathPrerequisiteReference(
+      principal.tenantId,
+      input.prerequisitePathId ?? null,
+    );
+
     const slug = await this.resolveUniquePathSlug(
       principal.tenantId,
       input.slug,
@@ -636,6 +869,8 @@ export class FitnessService {
     const created = await this.db.fitnessPath.create({
       data: {
         tenantId: principal.tenantId,
+        stageNumber: input.stageNumber,
+        prerequisitePathId: input.prerequisitePathId ?? null,
         slug,
         discipline: input.discipline,
         style: input.style,
@@ -644,24 +879,24 @@ export class FitnessService {
         titleHi: input.titleHi,
         descriptionEn: input.descriptionEn,
         descriptionHi: input.descriptionHi,
+        pedagogicalFocusEn: input.pedagogicalFocusEn ?? null,
+        pedagogicalFocusHi: input.pedagogicalFocusHi ?? null,
         coverImageUrl: input.coverImageUrl ?? null,
         estimatedWeeks: input.estimatedWeeks,
         isPublished: input.isPublished,
       },
       include: {
+        prerequisitePath: {
+          select: PREREQ_PATH_SELECT,
+        },
         lessons: {
-          include: {
-            path: {
-              select: { id: true, slug: true, titleEn: true, titleHi: true },
-            },
-            primaryPrerequisite: true,
-          },
+          include: LESSON_RELATION_INCLUDE,
           orderBy: [{ stepOrder: "asc" }, { createdAt: "asc" }],
         },
       },
     });
 
-    return this.mapPathSummary(created, new Map());
+    return this.mapPathSummary(created, new Map(), true);
   }
 
   async adminUpdatePath(
@@ -670,6 +905,20 @@ export class FitnessService {
     input: ParsedAdminUpdateFitnessPathRequest,
   ): Promise<FitnessPathSummary> {
     const existing = await this.assertMutableTenantPath(principal.tenantId, pathId);
+
+    const nextPrereqPathId =
+      input.prerequisitePathId !== undefined
+        ? input.prerequisitePathId
+        : existing.prerequisitePathId;
+
+    if (nextPrereqPathId && nextPrereqPathId === existing.id) {
+      throw new BadRequestException({
+        code: "INVALID_PREREQUISITE_CYCLE",
+        message: "A curriculum path cannot reference itself as its prerequisite stage",
+      });
+    }
+
+    await this.validatePathPrerequisiteReference(principal.tenantId, nextPrereqPathId);
 
     const slug =
       input.slug !== undefined
@@ -685,6 +934,10 @@ export class FitnessService {
       where: { id: existing.id },
       data: {
         slug,
+        ...(input.stageNumber !== undefined ? { stageNumber: input.stageNumber } : {}),
+        ...(input.prerequisitePathId !== undefined
+          ? { prerequisitePathId: input.prerequisitePathId }
+          : {}),
         ...(input.discipline !== undefined ? { discipline: input.discipline } : {}),
         ...(input.style !== undefined ? { style: input.style } : {}),
         ...(input.difficulty !== undefined ? { difficulty: input.difficulty } : {}),
@@ -696,6 +949,12 @@ export class FitnessService {
         ...(input.descriptionHi !== undefined
           ? { descriptionHi: input.descriptionHi }
           : {}),
+        ...(input.pedagogicalFocusEn !== undefined
+          ? { pedagogicalFocusEn: input.pedagogicalFocusEn }
+          : {}),
+        ...(input.pedagogicalFocusHi !== undefined
+          ? { pedagogicalFocusHi: input.pedagogicalFocusHi }
+          : {}),
         ...(input.coverImageUrl !== undefined
           ? { coverImageUrl: input.coverImageUrl }
           : {}),
@@ -705,13 +964,11 @@ export class FitnessService {
         ...(input.isPublished !== undefined ? { isPublished: input.isPublished } : {}),
       },
       include: {
+        prerequisitePath: {
+          select: PREREQ_PATH_SELECT,
+        },
         lessons: {
-          include: {
-            path: {
-              select: { id: true, slug: true, titleEn: true, titleHi: true },
-            },
-            primaryPrerequisite: true,
-          },
+          include: LESSON_RELATION_INCLUDE,
           orderBy: [{ stepOrder: "asc" }, { createdAt: "asc" }],
         },
       },
@@ -724,6 +981,7 @@ export class FitnessService {
     return this.mapPathSummary(
       updated,
       new Map(progressRows.map((row) => [row.lessonId, row])),
+      true,
     );
   }
 
@@ -760,12 +1018,15 @@ export class FitnessService {
         tenantId: principal.tenantId,
         pathId: input.pathId ?? null,
         primaryPrerequisiteId: input.primaryPrerequisiteId ?? null,
+        requiresMasteryOfPrerequisite: input.requiresMasteryOfPrerequisite,
         stepOrder: input.stepOrder,
         slug,
         discipline: input.discipline,
         style: input.style,
         category: input.category,
+        practiceGroup: input.practiceGroup,
         difficulty: input.difficulty,
+        supervisionLevel: input.supervisionLevel,
         durationMinutes: input.durationMinutes,
         sanskritOrAltName: input.sanskritOrAltName ?? null,
         titleEn: input.titleEn,
@@ -777,6 +1038,11 @@ export class FitnessService {
         targetMusclesPrimary: input.targetMusclesPrimary,
         targetMusclesSecondary: input.targetMusclesSecondary,
         targetOrgans: input.targetOrgans,
+        targetChakras: input.targetChakras,
+        contraindicationsEn: input.contraindicationsEn,
+        contraindicationsHi: input.contraindicationsHi,
+        counterposeSlug: input.counterposeSlug ?? null,
+        complementarySlugs: input.complementarySlugs,
         readerSectionsEn: input.readerSectionsEn,
         readerSectionsHi: input.readerSectionsHi,
         audioUrlEn: input.audioUrlEn ?? null,
@@ -833,11 +1099,20 @@ export class FitnessService {
         ...(input.primaryPrerequisiteId !== undefined
           ? { primaryPrerequisiteId: input.primaryPrerequisiteId }
           : {}),
+        ...(input.requiresMasteryOfPrerequisite !== undefined
+          ? { requiresMasteryOfPrerequisite: input.requiresMasteryOfPrerequisite }
+          : {}),
         ...(input.stepOrder !== undefined ? { stepOrder: input.stepOrder } : {}),
         ...(input.discipline !== undefined ? { discipline: input.discipline } : {}),
         ...(input.style !== undefined ? { style: input.style } : {}),
         ...(input.category !== undefined ? { category: input.category } : {}),
+        ...(input.practiceGroup !== undefined
+          ? { practiceGroup: input.practiceGroup }
+          : {}),
         ...(input.difficulty !== undefined ? { difficulty: input.difficulty } : {}),
+        ...(input.supervisionLevel !== undefined
+          ? { supervisionLevel: input.supervisionLevel }
+          : {}),
         ...(input.durationMinutes !== undefined
           ? { durationMinutes: input.durationMinutes }
           : {}),
@@ -862,6 +1137,21 @@ export class FitnessService {
           : {}),
         ...(input.targetOrgans !== undefined
           ? { targetOrgans: input.targetOrgans }
+          : {}),
+        ...(input.targetChakras !== undefined
+          ? { targetChakras: input.targetChakras }
+          : {}),
+        ...(input.contraindicationsEn !== undefined
+          ? { contraindicationsEn: input.contraindicationsEn }
+          : {}),
+        ...(input.contraindicationsHi !== undefined
+          ? { contraindicationsHi: input.contraindicationsHi }
+          : {}),
+        ...(input.counterposeSlug !== undefined
+          ? { counterposeSlug: input.counterposeSlug }
+          : {}),
+        ...(input.complementarySlugs !== undefined
+          ? { complementarySlugs: input.complementarySlugs }
           : {}),
         ...(input.readerSectionsEn !== undefined
           ? { readerSectionsEn: input.readerSectionsEn }
@@ -967,6 +1257,31 @@ export class FitnessService {
     }
 
     return found;
+  }
+
+  private async validatePathPrerequisiteReference(
+    tenantId: string,
+    prerequisitePathId: string | null,
+  ): Promise<void> {
+    if (!prerequisitePathId) {
+      return;
+    }
+
+    const validPath = await this.db.fitnessPath.findFirst({
+      where: {
+        id: prerequisitePathId,
+        OR: [{ tenantId: null }, { tenantId }],
+      },
+      select: { id: true },
+    });
+
+    if (!validPath) {
+      throw new NotFoundException({
+        code: "PREREQUISITE_PATH_NOT_FOUND",
+        message:
+          "Referenced prerequisite stage path does not exist in global or tenant scope",
+      });
+    }
   }
 
   private async validateLessonReferences(
@@ -1114,11 +1429,29 @@ export class FitnessService {
     return streak;
   }
 
+  private computeIsPrerequisiteLocked(
+    lesson: FitnessLesson,
+    progressMap: Map<string, FitnessLessonProgress>,
+    isAuthenticated: boolean,
+  ): boolean {
+    if (!isAuthenticated) {
+      return false;
+    }
+    if (!lesson.requiresMasteryOfPrerequisite || !lesson.primaryPrerequisiteId) {
+      return false;
+    }
+    const prereqProgress = progressMap.get(lesson.primaryPrerequisiteId);
+    return !prereqProgress || prereqProgress.status !== "MASTERED";
+  }
+
   private mapPathSummary(
     path: PathWithLessons,
     progressMap: Map<string, FitnessLessonProgress>,
+    isAuthenticated: boolean,
   ): FitnessPathSummary {
-    const steps = path.lessons.map((lesson) => this.mapLessonCard(lesson, progressMap));
+    const steps = path.lessons.map((lesson) =>
+      this.mapLessonCard(lesson, progressMap, isAuthenticated),
+    );
     const lessonCount = steps.length;
     let masteredCount = 0;
     let inProgressCount = 0;
@@ -1138,6 +1471,11 @@ export class FitnessService {
       id: path.id,
       tenantId: path.tenantId,
       isGlobal: path.tenantId === null,
+      stageNumber: path.stageNumber,
+      prerequisitePathId: path.prerequisitePathId,
+      prerequisitePathSlug: path.prerequisitePath?.slug ?? null,
+      prerequisitePathTitleEn: path.prerequisitePath?.titleEn ?? null,
+      prerequisitePathTitleHi: path.prerequisitePath?.titleHi ?? null,
       slug: path.slug,
       discipline: path.discipline,
       style: path.style,
@@ -1146,6 +1484,8 @@ export class FitnessService {
       titleHi: path.titleHi,
       descriptionEn: path.descriptionEn,
       descriptionHi: path.descriptionHi,
+      pedagogicalFocusEn: path.pedagogicalFocusEn,
+      pedagogicalFocusHi: path.pedagogicalFocusHi,
       coverImageUrl: path.coverImageUrl,
       estimatedWeeks: path.estimatedWeeks,
       isPublished: path.isPublished,
@@ -1171,7 +1511,9 @@ export class FitnessService {
       discipline: lesson.discipline,
       style: lesson.style,
       category: lesson.category,
+      practiceGroup: lesson.practiceGroup,
       difficulty: lesson.difficulty,
+      supervisionLevel: lesson.supervisionLevel,
       durationMinutes: lesson.durationMinutes,
       sanskritOrAltName: lesson.sanskritOrAltName,
       titleEn: lesson.titleEn,
@@ -1180,9 +1522,37 @@ export class FitnessService {
     };
   }
 
+  private mapRelatedLessonSummary(
+    lesson: LessonWithRelations,
+    progressMap: Map<string, FitnessLessonProgress>,
+  ): FitnessRelatedLessonSummary {
+    const progress = progressMap.get(lesson.id);
+    return {
+      id: lesson.id,
+      slug: lesson.slug,
+      stepOrder: lesson.stepOrder,
+      stageNumber: lesson.path?.stageNumber ?? null,
+      discipline: lesson.discipline,
+      style: lesson.style,
+      category: lesson.category,
+      practiceGroup: lesson.practiceGroup,
+      difficulty: lesson.difficulty,
+      supervisionLevel: lesson.supervisionLevel,
+      durationMinutes: lesson.durationMinutes,
+      sanskritOrAltName: lesson.sanskritOrAltName,
+      titleEn: lesson.titleEn,
+      titleHi: lesson.titleHi,
+      subtitleEn: lesson.subtitleEn,
+      subtitleHi: lesson.subtitleHi,
+      youtubeVideoId: lesson.youtubeVideoId,
+      masteryStatus: progress?.status ?? "NOT_STARTED",
+    };
+  }
+
   private mapLessonCard(
     lesson: LessonWithRelations,
     progressMap: Map<string, FitnessLessonProgress>,
+    isAuthenticated: boolean,
   ): FitnessLessonCard {
     const progressRow = progressMap.get(lesson.id);
     return {
@@ -1190,6 +1560,7 @@ export class FitnessService {
       tenantId: lesson.tenantId,
       isGlobal: lesson.tenantId === null,
       pathId: lesson.pathId,
+      pathStageNumber: lesson.path?.stageNumber ?? null,
       pathSlug: lesson.path?.slug ?? null,
       pathTitleEn: lesson.path?.titleEn ?? null,
       pathTitleHi: lesson.path?.titleHi ?? null,
@@ -1197,12 +1568,20 @@ export class FitnessService {
       primaryPrerequisite: lesson.primaryPrerequisite
         ? this.mapStepNode(lesson.primaryPrerequisite, progressMap)
         : null,
+      requiresMasteryOfPrerequisite: lesson.requiresMasteryOfPrerequisite,
+      isPrerequisiteLocked: this.computeIsPrerequisiteLocked(
+        lesson,
+        progressMap,
+        isAuthenticated,
+      ),
       stepOrder: lesson.stepOrder,
       slug: lesson.slug,
       discipline: lesson.discipline,
       style: lesson.style,
       category: lesson.category,
+      practiceGroup: lesson.practiceGroup,
       difficulty: lesson.difficulty,
+      supervisionLevel: lesson.supervisionLevel,
       durationMinutes: lesson.durationMinutes,
       sanskritOrAltName: lesson.sanskritOrAltName,
       titleEn: lesson.titleEn,
@@ -1214,6 +1593,11 @@ export class FitnessService {
       targetMusclesPrimary: this.parseMuscleArray(lesson.targetMusclesPrimary),
       targetMusclesSecondary: this.parseMuscleArray(lesson.targetMusclesSecondary),
       targetOrgans: this.parseOrganArray(lesson.targetOrgans),
+      targetChakras: this.parseChakraArray(lesson.targetChakras),
+      contraindicationsEn: this.parseStringArray(lesson.contraindicationsEn),
+      contraindicationsHi: this.parseStringArray(lesson.contraindicationsHi),
+      counterposeSlug: lesson.counterposeSlug,
+      complementarySlugs: this.parseStringArray(lesson.complementarySlugs),
       hasCustomAudioEn: Boolean(lesson.audioUrlEn),
       hasCustomAudioHi: Boolean(lesson.audioUrlHi),
       isPublished: lesson.isPublished,
@@ -1226,8 +1610,11 @@ export class FitnessService {
     siblingSteps: readonly FitnessLesson[],
     progressMap: Map<string, FitnessLessonProgress>,
     fallbackDependentLesson: FitnessLesson | null = null,
+    counterpose: LessonWithRelations | null = null,
+    complementaryLessons: readonly LessonWithRelations[] = [],
+    isAuthenticated = true,
   ): FitnessLessonDetail {
-    const card = this.mapLessonCard(lesson, progressMap);
+    const card = this.mapLessonCard(lesson, progressMap, isAuthenticated);
     const orderedSteps = [...siblingSteps].sort(
       (a, b) => a.stepOrder - b.stepOrder || a.createdAt.getTime() - b.createdAt.getTime(),
     );
@@ -1256,6 +1643,12 @@ export class FitnessService {
       audioUrlHi: lesson.audioUrlHi,
       nextProgressionStep: nextLesson ? this.mapStepNode(nextLesson, progressMap) : null,
       pathSteps,
+      counterpose: counterpose
+        ? this.mapRelatedLessonSummary(counterpose, progressMap)
+        : null,
+      complementaryLessons: complementaryLessons.map((item) =>
+        this.mapRelatedLessonSummary(item, progressMap),
+      ),
       createdAt: lesson.createdAt.toISOString(),
       updatedAt: lesson.updatedAt.toISOString(),
     };
@@ -1297,6 +1690,36 @@ export class FitnessService {
       const parsed = CanonicalOrganKeySchema.safeParse(item);
       if (parsed.success && !result.includes(parsed.data)) {
         result.push(parsed.data);
+      }
+    }
+    return result;
+  }
+
+  private parseChakraArray(raw: Prisma.JsonValue): CanonicalChakraKey[] {
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+    const result: CanonicalChakraKey[] = [];
+    for (const item of raw) {
+      const parsed = CanonicalChakraKeySchema.safeParse(item);
+      if (parsed.success && !result.includes(parsed.data)) {
+        result.push(parsed.data);
+      }
+    }
+    return result;
+  }
+
+  private parseStringArray(raw: Prisma.JsonValue): string[] {
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+    const result: string[] = [];
+    for (const item of raw) {
+      if (typeof item === "string") {
+        const trimmed = item.trim();
+        if (trimmed.length > 0 && !result.includes(trimmed)) {
+          result.push(trimmed);
+        }
       }
     }
     return result;

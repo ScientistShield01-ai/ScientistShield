@@ -107,7 +107,10 @@ export default function FitnessWorkspacePage() {
   const [logMinutes, setLogMinutes] = useState<string>("15");
   const [journalNotes, setJournalNotes] = useState<string>("");
   const [savingProgress, setSavingProgress] = useState(false);
-  const [progressNotice, setProgressNotice] = useState<string | null>(null);
+  const [progressNotice, setProgressNotice] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!avatarMenuOpen) return;
@@ -214,9 +217,10 @@ export default function FitnessWorkspacePage() {
         }
       } catch (error) {
         if (!handleApiEntitlementOrAuthError(error)) {
-          setProgressNotice(
-            error instanceof Error ? error.message : "Failed to open class.",
-          );
+          setProgressNotice({
+            type: "error",
+            text: error instanceof Error ? error.message : "Failed to open class.",
+          });
         }
       } finally {
         setLoadingLesson(false);
@@ -268,17 +272,19 @@ export default function FitnessWorkspacePage() {
       setJournalNotes(refreshedDetail.userProgress?.notes ?? "");
 
       if (!options.nextLanguage) {
-        setProgressNotice(
-          options.incrementPractice
+        setProgressNotice({
+          type: "success",
+          text: options.incrementPractice
             ? `Logged practice session (+${options.practiceMinutes ?? 0} mins).`
             : "Progress saved.",
-        );
+        });
       }
     } catch (error) {
       if (!handleApiEntitlementOrAuthError(error)) {
-        setProgressNotice(
-          error instanceof Error ? error.message : "Unable to save progress.",
-        );
+        setProgressNotice({
+          type: "error",
+          text: error instanceof Error ? error.message : "Unable to save progress.",
+        });
       }
     } finally {
       setSavingProgress(false);
@@ -388,7 +394,7 @@ export default function FitnessWorkspacePage() {
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-stone-900 dark:bg-[#0C0F14] dark:text-stone-100">
       {/* ================================================================== */}
-      {/* SINGLE-ROW SERENE GLO.COM TOP BAR                                  */}
+      {/* SINGLE-ROW SERENE GLO.COM TOP BAR (NO HEADER LANGUAGE TOGGLE)      */}
       {/* ================================================================== */}
       <header className="sticky top-0 z-40 border-b border-stone-200/85 bg-white/95 backdrop-blur-md dark:border-stone-800/85 dark:bg-[#0C0F14]/95">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-6">
@@ -536,7 +542,10 @@ export default function FitnessWorkspacePage() {
         /* ================================================================== */
         /* INTERACTIVE LESSON STUDIO (YOUTUBE + KINDLE/SPEECHIFY + ANATOMY)   */
         /* ================================================================== */
-        <main data-testid="interactive-lesson-studio" className="mx-auto max-w-7xl px-6 py-7 space-y-7">
+        <main
+          data-testid="interactive-lesson-studio"
+          className="mx-auto max-w-7xl space-y-7 px-6 py-7"
+        >
           {/* Clean Back to Search Bar */}
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200/80 pb-4 dark:border-stone-800/80">
             <button
@@ -553,19 +562,29 @@ export default function FitnessWorkspacePage() {
             </button>
 
             <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              {activeLesson.supervisionLevel === "IN_PERSON_GURU_ONLY" && (
+                <span
+                  data-testid="guru-supervision-badge"
+                  className="rounded-full border border-amber-500/45 bg-amber-500/15 px-3 py-1 font-semibold text-amber-900 dark:border-amber-400/40 dark:text-amber-200"
+                >
+                  Reference &amp; Theory Study Only — Requires Qualified In-Person Guru Supervision
+                </span>
+              )}
               <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-900 px-3 py-1 font-medium text-white dark:bg-stone-800">
                 <LevelBarsIcon difficulty={activeLesson.difficulty} className="h-3 w-3" />
                 <span>{formatGloLevel(activeLesson.difficulty)}</span>
                 <span>•</span>
                 <span>{activeLesson.durationMinutes} mins</span>
               </span>
-              <span
-                className={`rounded-full border px-3 py-1 font-semibold ${masteryPillClasses(
-                  activeLesson.userProgress?.status ?? "NOT_STARTED",
-                )}`}
-              >
-                {masteryLabel(activeLesson.userProgress?.status ?? "NOT_STARTED")}
-              </span>
+              {activeLesson.supervisionLevel !== "IN_PERSON_GURU_ONLY" && (
+                <span
+                  className={`rounded-full border px-3 py-1 font-semibold ${masteryPillClasses(
+                    activeLesson.userProgress?.status ?? "NOT_STARTED",
+                  )}`}
+                >
+                  {masteryLabel(activeLesson.userProgress?.status ?? "NOT_STARTED")}
+                </span>
+              )}
             </div>
           </div>
 
@@ -573,7 +592,8 @@ export default function FitnessWorkspacePage() {
           <section className="space-y-4">
             <div className="max-w-3xl">
               <p className="text-xs font-medium uppercase tracking-[0.14em] text-stone-500 dark:text-stone-400">
-                {activeLesson.style} • {activeLesson.category} • Step {activeLesson.stepOrder}
+                {activeLesson.pathStageNumber ? `Stage ${activeLesson.pathStageNumber} • ` : ""}
+                {activeLesson.practiceGroup} • Step {activeLesson.stepOrder}
               </p>
               <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-stone-950 sm:text-3xl dark:text-white">
                 {activeLesson.titleEn}
@@ -591,7 +611,7 @@ export default function FitnessWorkspacePage() {
             {activeLesson.pathSteps.length > 1 && (
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <span className="mr-1 text-xs font-medium text-stone-500 dark:text-stone-400">
-                  Program steps:
+                  Stage steps:
                 </span>
                 {activeLesson.pathSteps.map((step) => {
                   const isCurrent = step.id === activeLesson.id;
@@ -621,6 +641,77 @@ export default function FitnessWorkspacePage() {
             )}
           </section>
 
+          {/* Prerequisite Mastery Required Gate Card (when locked) */}
+          {activeLesson.isPrerequisiteLocked && activeLesson.primaryPrerequisite && (
+            <section
+              data-testid="prerequisite-locked-gate"
+              className="rounded-2xl border border-rose-500/35 bg-rose-50/90 p-5 text-rose-950 shadow-sm dark:border-rose-400/35 dark:bg-rose-950/25 dark:text-rose-100"
+            >
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-widest text-rose-700 dark:text-rose-300">
+                    Prerequisite Mastery Required
+                  </span>
+                  <h2 className="mt-1 text-base font-semibold">
+                    Master &ldquo;{activeLesson.primaryPrerequisite.titleEn}&rdquo; before logging active practice
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-rose-900/85 dark:text-rose-200/85">
+                    Classical Hatha &amp; Tantric pedagogy enforces sequential structural and Bandha mastery. You may study the video and bilingual Kindle text now, and active practice logging unlocks automatically once the prerequisite is marked Mastered.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="goto-prerequisite-lesson-btn"
+                  onClick={() =>
+                    void openLessonStudio(activeLesson.primaryPrerequisite!.id)
+                  }
+                  className="shrink-0 rounded-full bg-stone-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-stone-800 dark:bg-white dark:text-stone-950 dark:hover:bg-stone-200"
+                >
+                  Open Step {activeLesson.primaryPrerequisite.stepOrder}:{" "}
+                  {activeLesson.primaryPrerequisite.titleEn} &rarr;
+                </button>
+              </div>
+            </section>
+          )}
+
+          {/* Calm High-Legibility Safety & Contra-Indication Callout above YouTube Player */}
+          {(activeLesson.supervisionLevel !== "SELF_PRACTICE" ||
+            activeLesson.contraindicationsEn.length > 0) && (
+            <section
+              data-testid="lesson-safety-callout"
+              className={`rounded-2xl border p-4 text-xs shadow-sm ${
+                activeLesson.supervisionLevel === "IN_PERSON_GURU_ONLY"
+                  ? "border-amber-500/45 bg-amber-50/90 text-amber-950 dark:border-amber-400/40 dark:bg-amber-950/30 dark:text-amber-100"
+                  : "border-stone-300/90 bg-white/95 text-stone-800 dark:border-stone-700 dark:bg-[#141923] dark:text-stone-200"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold uppercase tracking-wider">
+                  {activeLesson.supervisionLevel === "IN_PERSON_GURU_ONLY"
+                    ? "Reference & Theory Study Only — Requires Qualified In-Person Guru Supervision"
+                    : activeLesson.supervisionLevel === "CAUTION_REQUIRED"
+                      ? "Practice Precaution — Observe Prerequisites & Contra-indications Strictly"
+                      : "Contra-indications & Mindful Safety"}
+                </span>
+                <span className="rounded-full border border-current/25 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider">
+                  {activeLesson.supervisionLevel.replace(/_/g, " ")}
+                </span>
+              </div>
+
+              {activeLesson.contraindicationsEn.length > 0 && (
+                <ul className="mt-2 list-disc space-y-1 pl-4 leading-relaxed opacity-95">
+                  {(readerLanguage === "hi" && activeLesson.contraindicationsHi.length > 0
+                    ? activeLesson.contraindicationsHi
+                    : activeLesson.contraindicationsEn
+                  ).map((item, idx) => (
+                    <li key={idx}>{item}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
           {/* Split / Theater Studio Grid: YouTube Player + Kindle/Speechify Reader */}
           <div className={`grid gap-6 ${theaterMode ? "grid-cols-1" : "lg:grid-cols-12"}`}>
             <div className={theaterMode ? "col-span-1" : "lg:col-span-6"}>
@@ -644,7 +735,14 @@ export default function FitnessWorkspacePage() {
                 language={readerLanguage}
                 onLanguageChange={(nextLang) => {
                   setReaderLanguage(nextLang);
-                  void handleProgressUpdate({ nextLanguage: nextLang });
+                  // Only persist language preference onto an unlocked active progress record
+                  if (
+                    activeLesson.userProgress !== null &&
+                    !activeLesson.isPrerequisiteLocked &&
+                    activeLesson.supervisionLevel !== "IN_PERSON_GURU_ONLY"
+                  ) {
+                    void handleProgressUpdate({ nextLanguage: nextLang });
+                  }
                 }}
                 audioUrlEn={activeLesson.audioUrlEn}
                 audioUrlHi={activeLesson.audioUrlHi}
@@ -654,13 +752,14 @@ export default function FitnessWorkspacePage() {
             </div>
           </div>
 
-          {/* Lower Studio Grid: 2D/3D Anatomy Map + Progression Chain & Practice Tracker */}
+          {/* Lower Studio Grid: 3-Mode Anatomy/Chakra Visualizer + Progression, Bridges & Tracker */}
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="lg:col-span-7">
               <AnatomyVisualizer
                 primaryMuscles={activeLesson.targetMusclesPrimary}
                 secondaryMuscles={activeLesson.targetMusclesSecondary}
                 targetOrgans={activeLesson.targetOrgans}
+                targetChakras={activeLesson.targetChakras}
                 anatomyImageUrl={activeLesson.anatomyImageUrl}
                 language="en"
               />
@@ -683,7 +782,12 @@ export default function FitnessWorkspacePage() {
                       className="w-full rounded-xl border border-stone-200 bg-stone-50/80 p-4 text-left transition hover:border-stone-400 dark:border-stone-800 dark:bg-[#0F131B] dark:hover:border-stone-600"
                     >
                       <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
-                        <span>&larr; Prerequisite foundation</span>
+                        <span>
+                          &larr;{" "}
+                          {activeLesson.requiresMasteryOfPrerequisite
+                            ? "Required prerequisite mastery"
+                            : "Recommended foundation"}
+                        </span>
                         <span>{masteryLabel(activeLesson.primaryPrerequisite.masteryStatus)}</span>
                       </div>
                       <div className="mt-1 text-sm font-semibold text-stone-900 dark:text-white">
@@ -693,7 +797,7 @@ export default function FitnessWorkspacePage() {
                     </button>
                   ) : (
                     <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 text-xs text-stone-600 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300">
-                      Entry foundation class for this guided progression.
+                      Entry foundation class for this stage.
                     </div>
                   )}
 
@@ -716,13 +820,68 @@ export default function FitnessWorkspacePage() {
                     </button>
                   ) : (
                     <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 text-xs text-stone-600 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300">
-                      Target mastery class of this guided program.
+                      Culminating step of this curriculum stage.
                     </div>
                   )}
                 </div>
+
+                {/* Recommended Counterpose Card */}
+                {activeLesson.counterpose && (
+                  <div className="mt-4 border-t border-stone-100 pt-4 dark:border-stone-800">
+                    <span className="block text-[11px] font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-300">
+                      Recommended Counterpose
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="recommended-counterpose-card"
+                      onClick={() => void openLessonStudio(activeLesson.counterpose!.id)}
+                      className="mt-2 w-full rounded-xl border border-teal-500/30 bg-teal-50/60 p-3.5 text-left transition hover:border-teal-500 dark:border-teal-400/25 dark:bg-teal-950/20 dark:hover:border-teal-400"
+                    >
+                      <div className="flex items-center justify-between text-[11px] text-teal-800 dark:text-teal-200">
+                        <span>{activeLesson.counterpose.practiceGroup}</span>
+                        <span>{activeLesson.counterpose.durationMinutes} mins &rarr;</span>
+                      </div>
+                      <div className="mt-0.5 text-sm font-semibold text-stone-900 dark:text-white">
+                        {activeLesson.counterpose.titleEn}
+                      </div>
+                    </button>
+                  </div>
+                )}
+
+                {/* Cross-Discipline Bridge (Yoga <-> Calisthenics) & Complementary Cards */}
+                {activeLesson.complementaryLessons.length > 0 && (
+                  <div
+                    data-testid="complementary-bridges-card"
+                    className="mt-4 border-t border-stone-100 pt-4 dark:border-stone-800"
+                  >
+                    <span className="block text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-300">
+                      Cross-Discipline Bridge (Yoga &harr; Calisthenics)
+                    </span>
+                    <div className="mt-2 space-y-2">
+                      {activeLesson.complementaryLessons.map((bridge) => (
+                        <button
+                          key={bridge.id}
+                          type="button"
+                          onClick={() => void openLessonStudio(bridge.id)}
+                          className="w-full rounded-xl border border-stone-200 bg-stone-50/80 p-3.5 text-left transition hover:border-violet-400 dark:border-stone-800 dark:bg-[#0F131B] dark:hover:border-violet-500"
+                        >
+                          <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
+                            <span className="font-semibold text-violet-700 dark:text-violet-300">
+                              {bridge.discipline} • {bridge.practiceGroup}
+                            </span>
+                            <span>{bridge.durationMinutes} mins &rarr;</span>
+                          </div>
+                          <div className="mt-0.5 text-xs font-semibold text-stone-900 dark:text-white">
+                            {bridge.titleEn}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </section>
 
-              {/* Practice Logger & Mastery Status */}
+              {/* Practice Logger & Mastery Status (Gated for Guru-Only & Hard Prerequisites) */}
               <section
                 data-testid="mastery-practice-tracker"
                 className="rounded-2xl border border-stone-200/90 bg-white p-6 shadow-sm dark:border-stone-800 dark:bg-[#141923]"
@@ -731,96 +890,141 @@ export default function FitnessWorkspacePage() {
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                     Practice log &amp; mastery
                   </h2>
-                  <span className="text-xs text-stone-500 dark:text-stone-400">
-                    {activeLesson.userProgress?.practiceCount ?? 0} sessions •{" "}
-                    {activeLesson.userProgress?.totalPracticeMinutes ?? 0} mins
-                  </span>
+                  {activeLesson.supervisionLevel !== "IN_PERSON_GURU_ONLY" && (
+                    <span className="text-xs text-stone-500 dark:text-stone-400">
+                      {activeLesson.userProgress?.practiceCount ?? 0} sessions •{" "}
+                      {activeLesson.userProgress?.totalPracticeMinutes ?? 0} mins
+                    </span>
+                  )}
                 </div>
 
                 {progressNotice && (
-                  <div className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-50 px-3.5 py-2 text-xs text-emerald-800 dark:bg-emerald-950/35 dark:text-emerald-200">
-                    {progressNotice}
+                  <div
+                    className={`mt-3 rounded-xl border px-3.5 py-2 text-xs ${
+                      progressNotice.type === "success"
+                        ? "border-emerald-500/30 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/35 dark:text-emerald-200"
+                        : "border-rose-500/30 bg-rose-50 text-rose-800 dark:bg-rose-950/35 dark:text-rose-200"
+                    }`}
+                  >
+                    {progressNotice.text}
                   </div>
                 )}
 
-                <div className="mt-4 grid grid-cols-3 gap-2">
-                  {(["NOT_STARTED", "IN_PROGRESS", "MASTERED"] as const).map((st) => {
-                    const current =
-                      (activeLesson.userProgress?.status ?? "NOT_STARTED") === st;
-                    return (
+                {activeLesson.supervisionLevel === "IN_PERSON_GURU_ONLY" ? (
+                  <div
+                    data-testid="guru-theory-only-notice"
+                    className="mt-4 rounded-xl border border-amber-500/40 bg-amber-50/85 p-4 text-xs leading-relaxed text-amber-950 dark:border-amber-400/35 dark:bg-amber-950/30 dark:text-amber-100"
+                  >
+                    <p className="font-semibold">
+                      Reference &amp; Theory Study Only — Self-Practice Logging Disabled
+                    </p>
+                    <p className="mt-1.5 opacity-90">
+                      Invasive classical Shatkarmas (Vastra/Vaman Dhauti, Sutra Neti, Shankhaprakshalana, Nauli, and Basti) are included strictly for traditional curriculum literacy and must only be undertaken in person under a qualified Guru.
+                    </p>
+                  </div>
+                ) : activeLesson.isPrerequisiteLocked && activeLesson.primaryPrerequisite ? (
+                  <div
+                    data-testid="tracker-prerequisite-locked-notice"
+                    className="mt-4 rounded-xl border border-rose-500/35 bg-rose-50/85 p-4 text-xs leading-relaxed text-rose-950 dark:border-rose-400/35 dark:bg-rose-950/25 dark:text-rose-100"
+                  >
+                    <p className="font-semibold">
+                      Locked until &ldquo;{activeLesson.primaryPrerequisite.titleEn}&rdquo; is Mastered
+                    </p>
+                    <p className="mt-1 opacity-90">
+                      Complete and mark the foundational pose or Bandha as Mastered first to unlock active session logging here.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void openLessonStudio(activeLesson.primaryPrerequisite!.id)
+                      }
+                      className="mt-3 rounded-full bg-stone-900 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-stone-800 dark:bg-white dark:text-stone-950"
+                    >
+                      Go to Prerequisite Lesson &rarr;
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="mt-4 grid grid-cols-3 gap-2">
+                      {(["NOT_STARTED", "IN_PROGRESS", "MASTERED"] as const).map((st) => {
+                        const current =
+                          (activeLesson.userProgress?.status ?? "NOT_STARTED") === st;
+                        return (
+                          <button
+                            key={st}
+                            type="button"
+                            disabled={savingProgress}
+                            data-testid={`mastery-btn-${st.toLowerCase()}`}
+                            onClick={() => void handleProgressUpdate({ status: st })}
+                            className={`rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
+                              current
+                                ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
+                                : "border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300"
+                            }`}
+                          >
+                            {masteryLabel(st)}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="mt-4 flex items-end gap-2">
+                      <div className="w-24">
+                        <label className="block text-[11px] text-stone-500 dark:text-stone-400">
+                          Minutes
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={600}
+                          value={logMinutes}
+                          onChange={(e) => setLogMinutes(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900 focus:border-stone-400 focus:outline-none dark:border-stone-800 dark:bg-[#0F131B] dark:text-white"
+                        />
+                      </div>
                       <button
-                        key={st}
                         type="button"
                         disabled={savingProgress}
-                        data-testid={`mastery-btn-${st.toLowerCase()}`}
-                        onClick={() => void handleProgressUpdate({ status: st })}
-                        className={`rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
-                          current
-                            ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
-                            : "border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300"
-                        }`}
+                        data-testid="log-practice-session-btn"
+                        onClick={() =>
+                          void handleProgressUpdate({
+                            status:
+                              activeLesson.userProgress?.status === "MASTERED"
+                                ? "MASTERED"
+                                : "IN_PROGRESS",
+                            incrementPractice: true,
+                            practiceMinutes: Math.max(1, Number(logMinutes) || 15),
+                            saveNotes: true,
+                          })
+                        }
+                        className="flex-1 rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-stone-800 disabled:opacity-50 dark:bg-white dark:text-stone-950 dark:hover:bg-stone-200"
                       >
-                        {masteryLabel(st)}
+                        Log practice session
                       </button>
-                    );
-                  })}
-                </div>
+                    </div>
 
-                <div className="mt-4 flex items-end gap-2">
-                  <div className="w-24">
-                    <label className="block text-[11px] text-stone-500 dark:text-stone-400">
-                      Minutes
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={600}
-                      value={logMinutes}
-                      onChange={(e) => setLogMinutes(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900 focus:border-stone-400 focus:outline-none dark:border-stone-800 dark:bg-[#0F131B] dark:text-white"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    disabled={savingProgress}
-                    data-testid="log-practice-session-btn"
-                    onClick={() =>
-                      void handleProgressUpdate({
-                        status:
-                          activeLesson.userProgress?.status === "MASTERED"
-                            ? "MASTERED"
-                            : "IN_PROGRESS",
-                        incrementPractice: true,
-                        practiceMinutes: Math.max(1, Number(logMinutes) || 15),
-                        saveNotes: true,
-                      })
-                    }
-                    className="flex-1 rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-stone-800 disabled:opacity-50 dark:bg-white dark:text-stone-950 dark:hover:bg-stone-200"
-                  >
-                    Log practice session
-                  </button>
-                </div>
-
-                <div className="mt-4">
-                  <label className="block text-xs font-medium text-stone-600 dark:text-stone-300">
-                    Practice notes
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={journalNotes}
-                    onChange={(e) => setJournalNotes(e.target.value)}
-                    placeholder="Record alignment cues, breath steadiness, or hold observations…"
-                    className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-xs text-stone-900 placeholder-stone-400 focus:border-stone-400 focus:outline-none dark:border-stone-800 dark:bg-[#0F131B] dark:text-white dark:placeholder-stone-500"
-                  />
-                  <button
-                    type="button"
-                    disabled={savingProgress}
-                    onClick={() => void handleProgressUpdate({ saveNotes: true })}
-                    className="mt-2 rounded-full border border-stone-200 px-4 py-1.5 text-xs font-medium text-stone-700 transition hover:border-stone-400 disabled:opacity-50 dark:border-stone-700 dark:text-stone-200 dark:hover:border-stone-500"
-                  >
-                    Save notes
-                  </button>
-                </div>
+                    <div className="mt-4">
+                      <label className="block text-xs font-medium text-stone-600 dark:text-stone-300">
+                        Practice notes
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={journalNotes}
+                        onChange={(e) => setJournalNotes(e.target.value)}
+                        placeholder="Record alignment cues, breath steadiness, or hold observations…"
+                        className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-xs text-stone-900 placeholder-stone-400 focus:border-stone-400 focus:outline-none dark:border-stone-800 dark:bg-[#0F131B] dark:text-white dark:placeholder-stone-500"
+                      />
+                      <button
+                        type="button"
+                        disabled={savingProgress}
+                        onClick={() => void handleProgressUpdate({ saveNotes: true })}
+                        className="mt-2 rounded-full border border-stone-200 px-4 py-1.5 text-xs font-medium text-stone-700 transition hover:border-stone-400 disabled:opacity-50 dark:border-stone-700 dark:text-stone-200 dark:hover:border-stone-500"
+                      >
+                        Save notes
+                      </button>
+                    </div>
+                  </>
+                )}
               </section>
             </div>
           </div>
@@ -841,12 +1045,42 @@ export default function FitnessWorkspacePage() {
               />
 
               <main className="mx-auto max-w-7xl space-y-16 px-6 py-10">
-                {/* 1. Thumbnail-First 3-Column Class Grid ("Just added" / Filtered) */}
+                {/* 1. Visual "6-Stage Classical Curriculum & Skill Programs" Row */}
+                {filteredPaths.length > 0 && (
+                  <section aria-label="6-Stage Classical Curriculum & Skill Programs">
+                    <div className="mb-6 flex items-baseline justify-between gap-4">
+                      <div>
+                        <h1 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
+                          6-Stage Classical Curriculum &amp; Skill Programs
+                        </h1>
+                        <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                          Ordered Stage 1 to Stage 6 Hatha &amp; Tantric progressions integrated with the Calisthenics Skill Tree
+                        </p>
+                      </div>
+                      <span className="text-xs text-stone-500 dark:text-stone-400">
+                        {filteredPaths.length}{" "}
+                        {filteredPaths.length === 1 ? "program" : "programs"}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+                      {filteredPaths.map((path) => (
+                        <GloProgramCard
+                          key={path.id}
+                          path={path}
+                          onSelectProgram={(selected) => setDrawerProgramId(selected.id)}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {/* 2. Thumbnail-First 3-Column Class Grid */}
                 <section aria-label="Studio classes">
                   <div className="mb-6 flex items-baseline justify-between gap-4">
-                    <h1 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
-                      {hasActiveGloFilters(filters) ? "Classes" : "Just added"}
-                    </h1>
+                    <h2 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
+                      {hasActiveGloFilters(filters) ? "Filtered Classes" : "All Curriculum Classes"}
+                    </h2>
 
                     <div className="flex items-center gap-3 text-xs text-stone-500 dark:text-stone-400">
                       <span>
@@ -893,36 +1127,6 @@ export default function FitnessWorkspacePage() {
                     </div>
                   )}
                 </section>
-
-                {/* 2. Visual "Guided programs" Row (Glo's "New programs" Layout) */}
-                {filteredPaths.length > 0 && (
-                  <section aria-label="Guided programs">
-                    <div className="mb-6 flex items-baseline justify-between gap-4">
-                      <div>
-                        <h2 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
-                          Guided programs
-                        </h2>
-                        <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
-                          Step-by-step progressions from foundational alignment to inversion and stillness mastery
-                        </p>
-                      </div>
-                      <span className="text-xs text-stone-500 dark:text-stone-400">
-                        {filteredPaths.length}{" "}
-                        {filteredPaths.length === 1 ? "program" : "programs"}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
-                      {filteredPaths.map((path) => (
-                        <GloProgramCard
-                          key={path.id}
-                          path={path}
-                          onSelectProgram={(selected) => setDrawerProgramId(selected.id)}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                )}
               </main>
             </div>
           )}
@@ -930,7 +1134,6 @@ export default function FitnessWorkspacePage() {
           {/* ---------------- VIEW: TODAY ---------------- */}
           {activeTab === "today" && (
             <main className="mx-auto max-w-7xl space-y-12 px-6 py-10">
-              {/* Compact Daily Greeting & Practice Strip */}
               <section className="flex flex-col justify-between gap-6 border-b border-stone-200/80 pb-8 lg:flex-row lg:items-end dark:border-stone-800/80">
                 <div>
                   <p className="text-xs font-medium uppercase tracking-[0.16em] text-stone-500 dark:text-stone-400">
@@ -940,11 +1143,10 @@ export default function FitnessWorkspacePage() {
                     {getTimeOfDayGreeting()}, {firstName}
                   </h1>
                   <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-                    Pick up right where you left off in your practice.
+                    Pick up right where you left off in your sequential sadhana and bodyweight skills.
                   </p>
                 </div>
 
-                {/* Compact Streak & Minutes Strip */}
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="rounded-2xl border border-stone-200/90 bg-white px-4 py-3 dark:border-stone-800 dark:bg-[#141923]">
                     <span className="text-[11px] text-stone-500 dark:text-stone-400">Streak</span>
@@ -974,7 +1176,6 @@ export default function FitnessWorkspacePage() {
                 </div>
               </section>
 
-              {/* Continue Practice Row */}
               <section aria-label="Continue Practice">
                 <div className="mb-6 flex items-baseline justify-between">
                   <h2 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
@@ -1005,12 +1206,11 @@ export default function FitnessWorkspacePage() {
                 </div>
               </section>
 
-              {/* Guided Programs Row */}
               {(overview?.paths.length ?? 0) > 0 && (
-                <section aria-label="Your guided programs">
+                <section aria-label="6-Stage Classical Curriculum & Skill Programs">
                   <div className="mb-6 flex items-baseline justify-between">
                     <h2 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
-                      Guided programs
+                      6-Stage Classical Curriculum &amp; Skill Programs
                     </h2>
                   </div>
                   <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
@@ -1033,10 +1233,10 @@ export default function FitnessWorkspacePage() {
               <section className="flex flex-col justify-between gap-4 border-b border-stone-200/80 pb-6 sm:flex-row sm:items-end dark:border-stone-800/80">
                 <div>
                   <h1 className="text-2xl font-semibold tracking-tight text-stone-950 dark:text-white">
-                    My Practice
+                    My Practice &amp; 6-Stage Roadmap
                   </h1>
                   <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-                    Active guided progressions, in-progress classes, and mastered skills.
+                    Sequential stage roadmap, in-progress classes, and mastered skills.
                   </p>
                 </div>
 
@@ -1046,7 +1246,7 @@ export default function FitnessWorkspacePage() {
                       { key: "all" as const, label: "All" },
                       {
                         key: "programs" as const,
-                        label: `Programs (${overview?.paths.length ?? 0})`,
+                        label: `Stages & Programs (${overview?.paths.length ?? 0})`,
                       },
                       {
                         key: "in_progress" as const,
@@ -1075,9 +1275,9 @@ export default function FitnessWorkspacePage() {
               </section>
 
               {(practiceFilter === "all" || practiceFilter === "programs") && (
-                <section aria-label="Guided progression paths">
+                <section aria-label="6-Stage Classical Curriculum & Skill Programs">
                   <h2 className="mb-5 text-lg font-semibold text-stone-950 dark:text-white">
-                    Guided Progression Paths
+                    6-Stage Classical Curriculum &amp; Skill Programs
                   </h2>
                   <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
                     {(overview?.paths ?? []).map((path) => (
@@ -1143,7 +1343,7 @@ export default function FitnessWorkspacePage() {
                     </div>
                   ) : (
                     <div className="rounded-2xl border border-stone-200/80 bg-white p-8 text-sm text-stone-500 dark:border-stone-800 dark:bg-[#141923] dark:text-stone-400">
-                      Poses and skills you master will appear here.
+                      Poses, Bandhas, and skills you master will appear here.
                     </div>
                   )}
                 </section>

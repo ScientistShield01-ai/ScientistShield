@@ -20,9 +20,42 @@ export const FITNESS_MASTERY_STATUSES = ["NOT_STARTED", "IN_PROGRESS", "MASTERED
 export const FitnessMasteryStatusSchema = z.enum(FITNESS_MASTERY_STATUSES);
 export type FitnessMasteryStatus = z.infer<typeof FitnessMasteryStatusSchema>;
 
+export const FITNESS_SUPERVISION_LEVELS = [
+  "SELF_PRACTICE",
+  "CAUTION_REQUIRED",
+  "IN_PERSON_GURU_ONLY",
+] as const;
+export const FitnessSupervisionLevelSchema = z.enum(FITNESS_SUPERVISION_LEVELS);
+export type FitnessSupervisionLevel = z.infer<typeof FitnessSupervisionLevelSchema>;
+
 export const FITNESS_LANGUAGES = ["hi", "en"] as const;
 export const FitnessLanguageSchema = z.enum(FITNESS_LANGUAGES);
 export type FitnessLanguage = z.infer<typeof FitnessLanguageSchema>;
+
+export const CANONICAL_PRACTICE_GROUPS = [
+  "Pawanmuktasana Part 1: Anti-Rheumatic",
+  "Pawanmuktasana Part 2: Digestive",
+  "Pawanmuktasana Part 3: Shakti Bandha",
+  "Eye Exercises",
+  "Relaxation Asanas",
+  "Pre-Pranayama Breathing",
+  "Vajrasana Group",
+  "Standing Asanas",
+  "Surya & Chandra Namaskara",
+  "Meditation Asanas & Hasta Mudras",
+  "Pranayama (Tranquilizing & Balancing)",
+  "Shatkarma Hygiene & Trataka",
+  "Padmasana & Backward/Forward/Twist Levers",
+  "Inverted Asanas",
+  "Balancing Asanas",
+  "Bandhas (Psychic Locks)",
+  "Kumbhaka & Vitality Pranayama",
+  "Mana & Kaya Mudras",
+  "Advanced Asanas",
+  "Bandha & Adhara Mudras",
+  "Classical Shatkarma Theory",
+  "Calisthenics Skill Tree",
+] as const;
 
 export const CANONICAL_MUSCLE_KEYS = [
   "core",
@@ -232,6 +265,202 @@ export const CANONICAL_ORGAN_CATALOG: Record<CanonicalOrganKey, CanonicalOrganMe
   },
 };
 
+export const CANONICAL_CHAKRA_KEYS = [
+  "mooladhara",
+  "swadhisthana",
+  "manipura",
+  "anahata",
+  "vishuddhi",
+  "ajna",
+  "sahasrara",
+  "ida_nadi",
+  "pingala_nadi",
+  "sushumna_nadi",
+] as const;
+
+export const CanonicalChakraKeySchema = z.enum(CANONICAL_CHAKRA_KEYS);
+export type CanonicalChakraKey = z.infer<typeof CanonicalChakraKeySchema>;
+
+export interface CanonicalChakraMeta {
+  key: CanonicalChakraKey;
+  kind: "chakra" | "nadi";
+  sanskritName: string;
+  labelEn: string;
+  labelHi: string;
+  locationEn: string;
+  locationHi: string;
+  endocrineGlandEn: string;
+  endocrineGlandHi: string;
+  nervePlexusEn: string;
+  nervePlexusHi: string;
+  benefitEn: string;
+  benefitHi: string;
+  accentHex: string;
+}
+
+export const CANONICAL_CHAKRA_CATALOG: Record<CanonicalChakraKey, CanonicalChakraMeta> = {
+  mooladhara: {
+    key: "mooladhara",
+    kind: "chakra",
+    sanskritName: "मूलाधार चक्र • Mooladhara",
+    labelEn: "Mooladhara (Root Center)",
+    labelHi: "मूलाधार चक्र (मूल आधार केंद्र)",
+    locationEn: "Perineal floor (between anus & genitals) / cervix base below coccyx",
+    locationHi: "मूलाधार/सीवन स्थान (गुदा एवं जननांग के मध्य, मेरुदंड का निचला मूल)",
+    endocrineGlandEn: "Gonads & Perineal Neuro-Endocrine Axis",
+    endocrineGlandHi: "जनन ग्रंथियाँ एवं मूलाधार अंतःस्रावी अक्ष",
+    nervePlexusEn: "Sacrococcygeal / Inferior Pelvic Plexus",
+    nervePlexusHi: "सैक्रोकोक्सीजियल (श्रोणि-मूल) तंत्रिका जाल",
+    benefitEn: "Grounds apana vayu, stabilizes pelvic floor tone, and awakens foundational vitality (Brahma Granthi).",
+    benefitHi: "अपान वायु को स्थिर करता है, श्रोणि तल को सुदृढ़ बनाता है और ब्रह्म ग्रंथि की सुप्त प्राण-ऊर्जा को जागृत करता है।",
+    accentHex: "#EF4444",
+  },
+  swadhisthana: {
+    key: "swadhisthana",
+    kind: "chakra",
+    sanskritName: "स्वाधिष्ठान चक्र • Swadhisthana",
+    labelEn: "Swadhisthana (Sacral Center)",
+    labelHi: "स्वाधिष्ठान चक्र (त्रिक केंद्र)",
+    locationEn: "Base of spinal column at level of coccyx & lower sacrum",
+    locationHi: "मेरुदंड के निचले त्रिक (सैक्रम) एवं पुच्छ अस्थि का स्तर",
+    endocrineGlandEn: "Gonads (Ovaries / Testes)",
+    endocrineGlandHi: "जनन ग्रंथियाँ (अंडाशय / वृषण)",
+    nervePlexusEn: "Sacral & Prostatic / Uterovaginal Plexus",
+    nervePlexusHi: "सैक्रल एवं प्रोस्टेटिक/गर्भाशय तंत्रिका जाल",
+    benefitEn: "Releases deep subconscious pelvic tension, harmonizes urogenital vitality, and supports fluid hip mobility.",
+    benefitHi: "श्रोणि क्षेत्र के गहरे तनाव को मुक्त कर प्रजनन-मूत्र तंत्र एवं भावनात्मक सहजता को संतुलित करता है।",
+    accentHex: "#F97316",
+  },
+  manipura: {
+    key: "manipura",
+    kind: "chakra",
+    sanskritName: "मणिपूर चक्र • Manipura",
+    labelEn: "Manipura (Solar Navel Center)",
+    labelHi: "मणिपूर चक्र (नाभि अग्नि केंद्र)",
+    locationEn: "Spinal column directly behind the navel (L1–L3 lumbar axis)",
+    locationHi: "नाभि के ठीक पीछे मेरुदंड के कटि प्रदेश (L1–L3) में",
+    endocrineGlandEn: "Adrenal Glands & Pancreatic Islets",
+    endocrineGlandHi: "एड्रेनल (अधिवृक्क) ग्रंथि एवं अग्न्याशय (पैंक्रियास)",
+    nervePlexusEn: "Solar (Coeliac) Plexus",
+    nervePlexusHi: "सोलर प्लेक्सस (सूर्य/उदर तंत्रिका जाल)",
+    benefitEn: "Kindles jatharagni (digestive fire), integrates samana vayu, and builds fearless core willpower.",
+    benefitHi: "जठराग्नि और समान वायु को प्रदीप्त कर पाचन क्षमता, आंतरिक ओज और संकल्प शक्ति को बढ़ाता है।",
+    accentHex: "#EAB308",
+  },
+  anahata: {
+    key: "anahata",
+    kind: "chakra",
+    sanskritName: "अनाहत चक्र • Anahata",
+    labelEn: "Anahata (Heart Center)",
+    labelHi: "अनाहत चक्र (हृदय केंद्र)",
+    locationEn: "Thoracic spine directly behind the center of the sternum (T4–T6)",
+    locationHi: "वक्षस्थल के मध्य भाग के ठीक पीछे वक्षीय मेरुदंड (T4–T6) में",
+    endocrineGlandEn: "Thymus Gland",
+    endocrineGlandHi: "थाइमस ग्रंथि",
+    nervePlexusEn: "Cardiac & Pulmonary Plexus",
+    nervePlexusHi: "कार्डियक एवं पल्मोनरी (हृदय-फुफ्फुस) तंत्रिका जाल",
+    benefitEn: "Expands prana vayu across the chest, refines respiratory rhythm, and softens Vishnu Granthi.",
+    benefitHi: "प्राण वायु का विस्तार कर हृदय-श्वसन लय को शांत करता है तथा विष्णु ग्रंथि की जकड़न को खोलता है।",
+    accentHex: "#10B981",
+  },
+  vishuddhi: {
+    key: "vishuddhi",
+    kind: "chakra",
+    sanskritName: "विशुद्धि चक्र • Vishuddhi",
+    labelEn: "Vishuddhi (Throat Purification Center)",
+    labelHi: "विशुद्धि चक्र (कंठ शुद्धि केंद्र)",
+    locationEn: "Cervical spine behind the throat pit (C3–C5)",
+    locationHi: "कंठ कूप के ठीक पीछे ग्रीवा मेरुदंड (C3–C5) में",
+    endocrineGlandEn: "Thyroid & Parathyroid Glands",
+    endocrineGlandHi: "थायरॉइड एवं पैराथायरॉइड ग्रंथियाँ",
+    nervePlexusEn: "Cervical, Pharyngeal & Laryngeal Plexus",
+    nervePlexusHi: "सर्वाइकल एवं ग्रसनी-स्वरयंत्र (फैरिंजियल) तंत्रिका जाल",
+    benefitEn: "Regulates metabolic harmony via Jalandhara & inversion flow, purifying udana vayu.",
+    benefitHi: "जालंधर बंध और सर्वांगासन प्रवाह से उदान वायु तथा थायरॉइड चयापचय संतुलन को शुद्ध करता है।",
+    accentHex: "#0EA5E9",
+  },
+  ajna: {
+    key: "ajna",
+    kind: "chakra",
+    sanskritName: "आज्ञा चक्र • Ajna",
+    labelEn: "Ajna (Command & Witness Center)",
+    labelHi: "आज्ञा चक्र (भ्रूमध्य साक्षी केंद्र)",
+    locationEn: "Top of spinal cord / midbrain behind eyebrow center (Bhrumadhya)",
+    locationHi: "मेरुशीर्ष (मेडुला/मध्यमस्तिष्क), भ्रूमध्य के ठीक पीछे",
+    endocrineGlandEn: "Pituitary & Pineal Neuro-Endocrine Axis",
+    endocrineGlandHi: "पिट्यूटरी (पीयूष) एवं पीनियल अंतःस्रावी अक्ष",
+    nervePlexusEn: "Cavernous Plexus",
+    nervePlexusHi: "कैवर्नस तंत्रिका जाल",
+    benefitEn: "Convergence point of Ida, Pingala & Sushumna; awakens Ekagrata (one-pointed witness clarity, Rudra Granthi).",
+    benefitHi: "इड़ा, पिंगला व सुषुम्ना का संगम स्थल; रुद्र ग्रंथि को शांत कर विवेक और एकाग्र साक्षी भाव जागृत करता है।",
+    accentHex: "#6366F1",
+  },
+  sahasrara: {
+    key: "sahasrara",
+    kind: "chakra",
+    sanskritName: "सहस्रार • Sahasrara",
+    labelEn: "Sahasrara (Crown Integration)",
+    labelHi: "सहस्रार (ब्रह्मरंध्र शीर्ष केंद्र)",
+    locationEn: "Crown of the head (Bregma / Brahmarandhra)",
+    locationHi: "कपाल का सर्वोच्च शिखर (ब्रह्मरंध्र)",
+    endocrineGlandEn: "Pineal Gland & Hypothalamic-Cortical Integration",
+    endocrineGlandHi: "पीनियल ग्रंथि एवं उच्च मस्तिष्क समन्वय",
+    nervePlexusEn: "Cerebral Cortex & Central Cerebrospinal Axis",
+    nervePlexusHi: "सेरेब्रल कॉर्टेक्स एवं केंद्रीय मस्तिष्क-मेरु अक्ष",
+    benefitEn: "Culmination of meditative absorption and neuro-autonomic stillness beyond dualistic fluctuation.",
+    benefitHi: "ध्यान की सर्वोच्च समग्रता, जहाँ मानसिक द्वंद्व शांत होकर निश्चल चैतन्य में स्थिर होते हैं।",
+    accentHex: "#A855F7",
+  },
+  ida_nadi: {
+    key: "ida_nadi",
+    kind: "nadi",
+    sanskritName: "इड़ा नाड़ी • Ida Nadi (Chandra)",
+    labelEn: "Ida Nadi (Lunar Left Channel)",
+    labelHi: "इड़ा नाड़ी (चंद्र / वाम प्रवाह)",
+    locationEn: "Spirals upward from Mooladhara along left spinal axis to left nostril & Ajna",
+    locationHi: "मूलाधार से मेरुदंड के बाएँ पथ से होते हुए बाएँ नथुने एवं आज्ञा चक्र तक",
+    endocrineGlandEn: "Parasympathetic Restorative Neuro-Hormonal Axis",
+    endocrineGlandHi: "पैरासिम्पैथेटिक शीतलन एवं विश्राम अक्ष",
+    nervePlexusEn: "Left Autonomic (Parasympathetic / Vagal) Pathway",
+    nervePlexusHi: "स्वायत्त पैरासिम्पैथेटिक (वेगल) तंत्रिका पथ",
+    benefitEn: "Cools internal heat, slows cardiac cadence, and nurtures introspective mental receptivity.",
+    benefitHi: "शरीर की अतिरिक्त उष्णता को शांत कर हृदय गति को धीमा और मन को अंतर्मुखी बनाता है।",
+    accentHex: "#38BDF8",
+  },
+  pingala_nadi: {
+    key: "pingala_nadi",
+    kind: "nadi",
+    sanskritName: "पिंगला नाड़ी • Pingala Nadi (Surya)",
+    labelEn: "Pingala Nadi (Solar Right Channel)",
+    labelHi: "पिंगला नाड़ी (सूर्य / दक्षिण प्रवाह)",
+    locationEn: "Spirals upward from Mooladhara along right spinal axis to right nostril & Ajna",
+    locationHi: "मूलाधार से मेरुदंड के दाएँ पथ से होते हुए दाएँ नथुने एवं आज्ञा चक्र तक",
+    endocrineGlandEn: "Sympathetic Adrenal-Metabolic Activation Axis",
+    endocrineGlandHi: "सिम्पैथेटिक उष्णता एवं चयापचय सक्रियण अक्ष",
+    nervePlexusEn: "Right Autonomic (Sympathetic) Pathway",
+    nervePlexusHi: "स्वायत्त सिम्पैथेटिक (सक्रियकारी) तंत्रिका पथ",
+    benefitEn: "Generates pranic warmth, dynamic physical alertness, and digestive metabolic drive.",
+    benefitHi: "प्राणिक ऊर्जा, शारीरिक स्फूर्ति, बाह्य सजगता और पाचन उष्णता को सक्रिय करता है।",
+    accentHex: "#F59E0B",
+  },
+  sushumna_nadi: {
+    key: "sushumna_nadi",
+    kind: "nadi",
+    sanskritName: "सुषुम्ना नाड़ी • Sushumna Nadi",
+    labelEn: "Sushumna Nadi (Central Spiritual Axis)",
+    labelHi: "सुषुम्ना नाड़ी (केंद्रीय मेरु प्राण पथ)",
+    locationEn: "Central canal of the spinal cord ascending straight from Mooladhara to Sahasrara",
+    locationHi: "मूलाधार से सहस्रार तक मेरुदंड के मध्य में स्थित केंद्रीय सूक्ष्म पथ",
+    endocrineGlandEn: "Unified Hypothalamic-Pituitary-Spinal Axis",
+    endocrineGlandHi: "एकीकृत हाइपोथैलेमिक-पिट्यूटरी-मेरु अंतःस्रावी अक्ष",
+    nervePlexusEn: "Central Spinal Cord & Medullary Axis",
+    nervePlexusHi: "केंद्रीय सुषुम्ना रज्जु एवं मेडुला अक्ष",
+    benefitEn: "Awakens when Ida and Pingala equalize through Nadi Shodhana, Bandhas, and Mudras, ushering effortless Dhyana.",
+    benefitHi: "नाड़ी शोधन, बंध और मुद्राओं से जब इड़ा-पिंगला सम होती हैं, तब सुषुम्ना में प्राण प्रवाहित होकर सहज ध्यान घटित होता है।",
+    accentHex: "#14B8A6",
+  },
+};
+
 // ============================================================================
 // 2. YouTube URL / 11-Char Video ID Normalization & Validation
 // ============================================================================
@@ -353,6 +582,10 @@ export const FitnessCatalogFilterQuerySchema = z.object({
   style: z.string().trim().min(1).max(80).optional(),
   difficulty: FitnessDifficultySchema.optional(),
   category: z.string().trim().min(1).max(80).optional(),
+  practiceGroup: z.string().trim().min(1).max(120).optional(),
+  stageNumber: z.coerce.number().int().min(1).max(12).optional(),
+  chakra: CanonicalChakraKeySchema.optional(),
+  supervisionLevel: FitnessSupervisionLevelSchema.optional(),
   pathId: z.string().uuid().optional(),
   search: z.string().trim().min(1).max(120).optional(),
 });
@@ -403,7 +636,9 @@ export const FitnessLessonStepNodeSchema = z.object({
   discipline: FitnessDisciplineSchema,
   style: z.string().min(1),
   category: z.string().min(1),
+  practiceGroup: z.string().min(1),
   difficulty: FitnessDifficultySchema,
+  supervisionLevel: FitnessSupervisionLevelSchema,
   durationMinutes: z.number().int().positive(),
   sanskritOrAltName: z.string().nullable(),
   titleEn: z.string().min(1),
@@ -412,22 +647,49 @@ export const FitnessLessonStepNodeSchema = z.object({
 });
 export type FitnessLessonStepNode = z.infer<typeof FitnessLessonStepNodeSchema>;
 
+export const FitnessRelatedLessonSummarySchema = z.object({
+  id: z.string().uuid(),
+  slug: z.string().min(1),
+  stepOrder: z.number().int().positive(),
+  stageNumber: z.number().int().min(1).nullable(),
+  discipline: FitnessDisciplineSchema,
+  style: z.string().min(1),
+  category: z.string().min(1),
+  practiceGroup: z.string().min(1),
+  difficulty: FitnessDifficultySchema,
+  supervisionLevel: FitnessSupervisionLevelSchema,
+  durationMinutes: z.number().int().positive(),
+  sanskritOrAltName: z.string().nullable(),
+  titleEn: z.string().min(1),
+  titleHi: z.string().min(1),
+  subtitleEn: z.string().min(1),
+  subtitleHi: z.string().min(1),
+  youtubeVideoId: NormalizedYoutubeVideoIdSchema,
+  masteryStatus: FitnessMasteryStatusSchema,
+});
+export type FitnessRelatedLessonSummary = z.infer<typeof FitnessRelatedLessonSummarySchema>;
+
 export const FitnessLessonCardSchema = z.object({
   id: z.string().uuid(),
   tenantId: z.string().uuid().nullable(),
   isGlobal: z.boolean(),
   pathId: z.string().uuid().nullable(),
+  pathStageNumber: z.number().int().min(1).nullable(),
   pathSlug: z.string().nullable(),
   pathTitleEn: z.string().nullable(),
   pathTitleHi: z.string().nullable(),
   primaryPrerequisiteId: z.string().uuid().nullable(),
   primaryPrerequisite: FitnessLessonStepNodeSchema.nullable(),
+  requiresMasteryOfPrerequisite: z.boolean(),
+  isPrerequisiteLocked: z.boolean(),
   stepOrder: z.number().int().positive(),
   slug: z.string().min(1),
   discipline: FitnessDisciplineSchema,
   style: z.string().min(1),
   category: z.string().min(1),
+  practiceGroup: z.string().min(1),
   difficulty: FitnessDifficultySchema,
+  supervisionLevel: FitnessSupervisionLevelSchema,
   durationMinutes: z.number().int().positive(),
   sanskritOrAltName: z.string().nullable(),
   titleEn: z.string().min(1),
@@ -439,6 +701,11 @@ export const FitnessLessonCardSchema = z.object({
   targetMusclesPrimary: z.array(CanonicalMuscleKeySchema),
   targetMusclesSecondary: z.array(CanonicalMuscleKeySchema),
   targetOrgans: z.array(CanonicalOrganKeySchema),
+  targetChakras: z.array(CanonicalChakraKeySchema),
+  contraindicationsEn: z.array(z.string()),
+  contraindicationsHi: z.array(z.string()),
+  counterposeSlug: z.string().nullable(),
+  complementarySlugs: z.array(z.string()),
   hasCustomAudioEn: z.boolean(),
   hasCustomAudioHi: z.boolean(),
   isPublished: z.boolean(),
@@ -453,6 +720,8 @@ export const FitnessLessonDetailSchema = FitnessLessonCardSchema.extend({
   audioUrlHi: z.string().nullable(),
   nextProgressionStep: FitnessLessonStepNodeSchema.nullable(),
   pathSteps: z.array(FitnessLessonStepNodeSchema),
+  counterpose: FitnessRelatedLessonSummarySchema.nullable(),
+  complementaryLessons: z.array(FitnessRelatedLessonSummarySchema),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -467,6 +736,11 @@ export const FitnessPathSummarySchema = z.object({
   id: z.string().uuid(),
   tenantId: z.string().uuid().nullable(),
   isGlobal: z.boolean(),
+  stageNumber: z.number().int().min(1),
+  prerequisitePathId: z.string().uuid().nullable(),
+  prerequisitePathSlug: z.string().nullable(),
+  prerequisitePathTitleEn: z.string().nullable(),
+  prerequisitePathTitleHi: z.string().nullable(),
   slug: z.string().min(1),
   discipline: FitnessDisciplineSchema,
   style: z.string().min(1),
@@ -475,6 +749,8 @@ export const FitnessPathSummarySchema = z.object({
   titleHi: z.string().min(1),
   descriptionEn: z.string().min(1),
   descriptionHi: z.string().min(1),
+  pedagogicalFocusEn: z.string().nullable(),
+  pedagogicalFocusHi: z.string().nullable(),
   coverImageUrl: z.string().nullable(),
   estimatedWeeks: z.number().int().positive(),
   isPublished: z.boolean(),
@@ -549,6 +825,14 @@ const OptionalUrlOrEmptySchema = z
   .optional()
   .transform((val) => (val && val.length > 0 ? val : null));
 
+const OptionalTextOrNullSchema = z
+  .string()
+  .trim()
+  .max(1000)
+  .nullable()
+  .optional()
+  .transform((val) => (val && val.length > 0 ? val : null));
+
 const SlugInputSchema = z
   .string()
   .trim()
@@ -557,8 +841,18 @@ const SlugInputSchema = z
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug must contain lowercase letters, numbers, and hyphens")
   .optional();
 
+const OptionalLessonSlugRefSchema = z
+  .string()
+  .trim()
+  .max(120)
+  .nullable()
+  .optional()
+  .transform((val) => (val && val.length > 0 ? val : null));
+
 export const AdminCreateFitnessPathRequestSchema = z.object({
   slug: SlugInputSchema,
+  stageNumber: z.coerce.number().int().min(1).max(12).default(1),
+  prerequisitePathId: z.string().uuid().nullable().optional(),
   discipline: FitnessDisciplineSchema,
   style: z.string().trim().min(2).max(80),
   difficulty: FitnessDifficultySchema.default("BEGINNER"),
@@ -566,6 +860,8 @@ export const AdminCreateFitnessPathRequestSchema = z.object({
   titleHi: z.string().trim().min(2).max(180),
   descriptionEn: z.string().trim().min(10).max(2_000),
   descriptionHi: z.string().trim().min(10).max(2_000),
+  pedagogicalFocusEn: OptionalTextOrNullSchema,
+  pedagogicalFocusHi: OptionalTextOrNullSchema,
   coverImageUrl: OptionalUrlOrEmptySchema,
   estimatedWeeks: z.coerce.number().int().min(1).max(104).default(6),
   isPublished: z.boolean().default(true),
@@ -585,11 +881,14 @@ export const AdminCreateFitnessLessonRequestSchema = z.object({
   slug: SlugInputSchema,
   pathId: z.string().uuid().nullable().optional(),
   primaryPrerequisiteId: z.string().uuid().nullable().optional(),
+  requiresMasteryOfPrerequisite: z.boolean().default(false),
   stepOrder: z.coerce.number().int().min(1).max(100).default(1),
   discipline: FitnessDisciplineSchema,
   style: z.string().trim().min(2).max(80),
   category: z.string().trim().min(2).max(80),
+  practiceGroup: z.string().trim().min(2).max(120).default("General Practice"),
   difficulty: FitnessDifficultySchema.default("BEGINNER"),
+  supervisionLevel: FitnessSupervisionLevelSchema.default("SELF_PRACTICE"),
   durationMinutes: z.coerce.number().int().min(1).max(360),
   sanskritOrAltName: z
     .string()
@@ -607,6 +906,20 @@ export const AdminCreateFitnessLessonRequestSchema = z.object({
   targetMusclesPrimary: z.array(CanonicalMuscleKeySchema).min(1, "Select at least 1 primary muscle"),
   targetMusclesSecondary: z.array(CanonicalMuscleKeySchema).default([]),
   targetOrgans: z.array(CanonicalOrganKeySchema).min(1, "Select at least 1 target organ or system"),
+  targetChakras: z.array(CanonicalChakraKeySchema).default([]),
+  contraindicationsEn: z
+    .array(z.string().trim().min(1).max(320))
+    .max(25)
+    .default([]),
+  contraindicationsHi: z
+    .array(z.string().trim().min(1).max(320))
+    .max(25)
+    .default([]),
+  counterposeSlug: OptionalLessonSlugRefSchema,
+  complementarySlugs: z
+    .array(z.string().trim().min(2).max(120))
+    .max(15)
+    .default([]),
   readerSectionsEn: z
     .array(FitnessReaderSectionSchema)
     .min(1, "Include at least 1 English Kindle reader section"),

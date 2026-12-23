@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  CANONICAL_CHAKRA_CATALOG,
   CANONICAL_MUSCLE_CATALOG,
   CANONICAL_ORGAN_CATALOG,
+  type CanonicalChakraKey,
   type CanonicalMuscleKey,
   type CanonicalOrganKey,
   type FitnessLanguage,
@@ -10,20 +12,38 @@ import {
 import { useEffect, useState } from "react";
 import { useTheme } from "@/components/theme-provider";
 
-type AnatomyLayerMode = "muscles" | "organs" | "custom";
+type AnatomyLayerMode = "muscles" | "organs" | "chakras" | "custom";
 
 interface AnatomyVisualizerProps {
   primaryMuscles: CanonicalMuscleKey[];
   secondaryMuscles: CanonicalMuscleKey[];
   targetOrgans: CanonicalOrganKey[];
+  targetChakras?: CanonicalChakraKey[];
   anatomyImageUrl?: string | null;
   language: FitnessLanguage;
 }
+
+const SEVEN_CHAKRA_NODES: ReadonlyArray<{
+  key: CanonicalChakraKey;
+  cy: number;
+  shortEn: string;
+  shortHi: string;
+  side: "left" | "right";
+}> = [
+  { key: "sahasrara", cy: 36, shortEn: "Sahasrara (Crown)", shortHi: "सहस्रार", side: "right" },
+  { key: "ajna", cy: 56, shortEn: "Ajna (Brow)", shortHi: "आज्ञा", side: "left" },
+  { key: "vishuddhi", cy: 84, shortEn: "Vishuddhi (Throat)", shortHi: "विशुद्धि", side: "right" },
+  { key: "anahata", cy: 120, shortEn: "Anahata (Heart)", shortHi: "अनाहत", side: "left" },
+  { key: "manipura", cy: 156, shortEn: "Manipura (Navel)", shortHi: "मणिपूर", side: "right" },
+  { key: "swadhisthana", cy: 186, shortEn: "Swadhisthana (Sacral)", shortHi: "स्वाधिष्ठान", side: "left" },
+  { key: "mooladhara", cy: 212, shortEn: "Mooladhara (Root)", shortHi: "मूलाधार", side: "right" },
+];
 
 export function AnatomyVisualizer({
   primaryMuscles,
   secondaryMuscles,
   targetOrgans,
+  targetChakras = [],
   anatomyImageUrl,
   language,
 }: AnatomyVisualizerProps) {
@@ -37,16 +57,21 @@ export function AnatomyVisualizer({
   const [selectedOrgan, setSelectedOrgan] = useState<CanonicalOrganKey | null>(
     targetOrgans[0] ?? null,
   );
+  const [selectedChakra, setSelectedChakra] = useState<CanonicalChakraKey | null>(
+    targetChakras[0] ?? "anahata",
+  );
 
   useEffect(() => {
     setSelectedMuscle(primaryMuscles[0] ?? secondaryMuscles[0] ?? null);
     setSelectedOrgan(targetOrgans[0] ?? null);
+    setSelectedChakra(targetChakras[0] ?? "anahata");
     setLayerMode("muscles");
-  }, [primaryMuscles, secondaryMuscles, targetOrgans]);
+  }, [primaryMuscles, secondaryMuscles, targetOrgans, targetChakras]);
 
   const primarySet = new Set(primaryMuscles);
   const secondarySet = new Set(secondaryMuscles);
   const organSet = new Set(targetOrgans);
+  const chakraSet = new Set(targetChakras);
 
   const neutralStroke = isDark ? "#334155" : "#94A3B8";
   const shellStroke = isDark ? "#475569" : "#94A3B8";
@@ -105,19 +130,29 @@ export function AnatomyVisualizer({
   const activeMuscleMeta = selectedMuscle ? CANONICAL_MUSCLE_CATALOG[selectedMuscle] : null;
   const activeOrganMeta = selectedOrgan ? CANONICAL_ORGAN_CATALOG[selectedOrgan] : null;
 
+  // Build ordered list of active chakras/nadis to display in detail cards
+  const displayedChakraKeys: CanonicalChakraKey[] =
+    targetChakras.length > 0
+      ? selectedChakra && !chakraSet.has(selectedChakra)
+        ? [selectedChakra, ...targetChakras]
+        : targetChakras
+      : selectedChakra
+        ? [selectedChakra]
+        : [];
+
   return (
     <section
-      aria-label="2D/3D Anatomical Muscle and Organ Visualizer"
+      aria-label="3-Mode Anatomical Muscle, Organ, and Psychic Physiology Visualizer"
       data-testid="anatomy-visualizer"
       className="overflow-hidden rounded-3xl border border-stone-200/90 bg-gradient-to-b from-white via-stone-50/90 to-white p-6 text-stone-900 shadow-xl dark:border-stone-800 dark:from-stone-950 dark:via-[#0E1520] dark:to-stone-950 dark:text-stone-100 dark:shadow-2xl"
     >
-      {/* Top Mode Switcher */}
+      {/* Top 3-Mode Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-4 dark:border-stone-800/80">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-widest text-teal-700 dark:text-teal-300">
             {language === "hi"
-              ? "2D / 3D शारीरिक संरचना एवं अंग मानचित्र"
-              : "2D / 3D Anatomical Muscle & Organ Map"}
+              ? "शारीरिक संरचना एवं सूक्ष्म प्राण विज्ञान"
+              : "Anatomy & Psychic Physiology Map"}
           </span>
           <h3 className="mt-0.5 text-lg font-bold text-stone-900 dark:text-white">
             {layerMode === "muscles"
@@ -126,11 +161,15 @@ export function AnatomyVisualizer({
                 : "Illuminated Muscle Activation"
               : layerMode === "organs"
                 ? language === "hi"
-                  ? "लक्षित आंतरिक अंग एवं प्राण तंत्र"
+                  ? "लक्षित आंतरिक अंग एवं अंतःस्रावी तंत्र"
                   : "Targeted Internal Organs & Systems"
-                : language === "hi"
-                  ? "कस्टम शारीरिक चित्रण"
-                  : "Custom Anatomical Illustration"}
+                : layerMode === "chakras"
+                  ? language === "hi"
+                    ? "सप्त चक्र एवं इड़ा-पिंगला-सुषुम्ना नाड़ी अक्ष"
+                    : "Chakras, Nadis & Neuro-Endocrine Plexuses"
+                  : language === "hi"
+                    ? "कस्टम शारीरिक चित्रण"
+                    : "Custom Anatomical Illustration"}
           </h3>
         </div>
 
@@ -159,6 +198,18 @@ export function AnatomyVisualizer({
             }`}
           >
             {language === "hi" ? "अंग एवं तंत्र" : "Organs & Systems"} ({targetOrgans.length})
+          </button>
+          <button
+            type="button"
+            data-testid="anatomy-tab-chakras"
+            onClick={() => setLayerMode("chakras")}
+            className={`rounded-full px-3.5 py-1 transition ${
+              layerMode === "chakras"
+                ? "bg-violet-500 text-white shadow dark:bg-violet-400 dark:text-stone-950"
+                : "text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-white"
+            }`}
+          >
+            {language === "hi" ? "चक्र एवं नाड़ियाँ" : "Chakras & Nadis"} ({targetChakras.length})
           </button>
           {anatomyImageUrl && (
             <button
@@ -201,22 +252,37 @@ export function AnatomyVisualizer({
                   {language === "hi" ? "सहायक मांसपेशी" : "Secondary Synergist"}
                 </span>
               </>
-            ) : (
+            ) : layerMode === "organs" ? (
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#34d399] dark:bg-emerald-400" />
                 {language === "hi"
                   ? "उद्दीप्त अंग, ग्रंथि एवं सुषुम्ना अक्ष"
                   : "Nourished Organ, Endocrine & Pranic Axis"}
               </span>
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-teal-500 shadow-[0_0_8px_#14b8a6]" />
+                  {language === "hi" ? "सुषुम्ना (केंद्रीय अक्ष)" : "Sushumna Central Axis"}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-sky-400" />
+                  {language === "hi" ? "इड़ा (चंद्र/वाम)" : "Ida (Lunar Left)"}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                  {language === "hi" ? "पिंगला (सूर्य/दक्षिण)" : "Pingala (Solar Right)"}
+                </span>
+              </>
             )}
           </div>
 
-          {/* 3D-Shaded Layered SVG Body Map (Anterior + Posterior / Internal Axis) */}
-          <div className="mt-5 rounded-2xl border border-stone-200 bg-[radial-gradient(ellipse_at_center,_rgba(20,184,166,0.1),_rgba(241,245,249,0.95))] p-4 dark:border-stone-800/80 dark:bg-[radial-gradient(ellipse_at_center,_rgba(20,83,45,0.12),_rgba(12,17,28,0.95))]">
+          {/* 3D-Shaded Layered SVG Body Map */}
+          <div className="mt-5 rounded-2xl border border-stone-200 bg-[radial-gradient(ellipse_at_center,_rgba(20,184,166,0.1),_rgba(241,245,249,0.95))] p-4 dark:border-stone-800/80 dark:bg-[radial-gradient(ellipse_at_center,_rgba(76,29,149,0.15),_rgba(12,17,28,0.96))]">
             <svg
               viewBox="0 0 420 340"
               role="img"
-              aria-label="Interactive Human Anatomy Diagram"
+              aria-label="Interactive Human Anatomy and Psychic Physiology Diagram"
               className="mx-auto h-auto w-full max-w-[460px] select-none"
             >
               <defs>
@@ -243,8 +309,14 @@ export function AnatomyVisualizer({
                   <stop offset="0%" stopColor={isDark ? "#334155" : "#CBD5E1"} />
                   <stop offset="100%" stopColor={isDark ? "#1E293B" : "#94A3B8"} />
                 </linearGradient>
-                <filter id="anatomyGlow" x="-25%" y="-25%" width="150%" height="150%">
-                  <feGaussianBlur stdDeviation="2.5" result="blur" />
+                <linearGradient id="gradSushumna" x1="0%" y1="100%" x2="0%" y2="0%">
+                  <stop offset="0%" stopColor="#EF4444" />
+                  <stop offset="35%" stopColor="#EAB308" />
+                  <stop offset="65%" stopColor="#14B8A6" />
+                  <stop offset="100%" stopColor="#A855F7" />
+                </linearGradient>
+                <filter id="anatomyGlow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="2.8" result="blur" />
                   <feMerge>
                     <feMergeNode in="blur" />
                     <feMergeNode in="SourceGraphic" />
@@ -268,7 +340,6 @@ export function AnatomyVisualizer({
                       {language === "hi" ? "अग्र भाग (FRONT)" : "ANTERIOR (FRONT)"}
                     </text>
 
-                    {/* Base 3D Silhouette */}
                     <circle
                       cx="95"
                       cy="36"
@@ -285,7 +356,7 @@ export function AnatomyVisualizer({
                       strokeWidth="1.2"
                     />
 
-                    {/* Shoulders (Anterior Deltoids) */}
+                    {/* Shoulders */}
                     <g
                       className="cursor-pointer"
                       onClick={() => setSelectedMuscle("shoulders")}
@@ -295,7 +366,7 @@ export function AnatomyVisualizer({
                       <ellipse cx="131" cy="74" rx="11" ry="13" strokeWidth="1.3" />
                     </g>
 
-                    {/* Chest (Pectorals) */}
+                    {/* Chest */}
                     <g
                       className="cursor-pointer"
                       onClick={() => setSelectedMuscle("chest")}
@@ -305,7 +376,7 @@ export function AnatomyVisualizer({
                       <path d="M119,68 Q96,65 96,88 Q115,92 121,80 Z" strokeWidth="1.3" />
                     </g>
 
-                    {/* Arms (Biceps) */}
+                    {/* Arms */}
                     <g
                       className="cursor-pointer"
                       onClick={() => setSelectedMuscle("arms")}
@@ -325,7 +396,7 @@ export function AnatomyVisualizer({
                       <rect x="136" y="124" width="12" height="36" rx="5" strokeWidth="1.2" />
                     </g>
 
-                    {/* Core (Abdominals & Obliques) */}
+                    {/* Core */}
                     <g
                       className="cursor-pointer"
                       onClick={() => setSelectedMuscle("core")}
@@ -361,7 +432,7 @@ export function AnatomyVisualizer({
                       />
                     </g>
 
-                    {/* Hip Flexors (Iliopsoas) */}
+                    {/* Hip Flexors */}
                     <g
                       className="cursor-pointer"
                       onClick={() => setSelectedMuscle("hip_flexors")}
@@ -381,7 +452,7 @@ export function AnatomyVisualizer({
                       <rect x="99" y="175" width="21" height="62" rx="9" strokeWidth="1.3" />
                     </g>
 
-                    {/* Anterior Shins / Calves */}
+                    {/* Calves */}
                     <g
                       className="cursor-pointer"
                       onClick={() => setSelectedMuscle("calves")}
@@ -440,7 +511,7 @@ export function AnatomyVisualizer({
                       <ellipse cx="131" cy="74" rx="11" ry="13" strokeWidth="1.3" />
                     </g>
 
-                    {/* Upper Back (Lats & Rhomboids) */}
+                    {/* Upper Back */}
                     <g
                       className="cursor-pointer"
                       onClick={() => setSelectedMuscle("upper_back")}
@@ -450,7 +521,7 @@ export function AnatomyVisualizer({
                       <path d="M121,75 L97,86 L98,120 L117,114 Z" strokeWidth="1.3" />
                     </g>
 
-                    {/* Lower Back (Erector Spinae) */}
+                    {/* Lower Back */}
                     <g
                       className="cursor-pointer"
                       onClick={() => setSelectedMuscle("lower_back")}
@@ -499,7 +570,7 @@ export function AnatomyVisualizer({
                       <rect x="99" y="179" width="21" height="58" rx="9" strokeWidth="1.3" />
                     </g>
 
-                    {/* Calves (Gastrocnemius) */}
+                    {/* Calves */}
                     <g
                       className="cursor-pointer"
                       onClick={() => setSelectedMuscle("calves")}
@@ -510,7 +581,7 @@ export function AnatomyVisualizer({
                     </g>
                   </g>
                 </>
-              ) : (
+              ) : layerMode === "organs" ? (
                 /* ================= INTERNAL ORGANS & SUSHUMNA AXIS VIEW ================= */
                 <g transform="translate(110, 8)">
                   <text
@@ -523,11 +594,10 @@ export function AnatomyVisualizer({
                     letterSpacing="1"
                   >
                     {language === "hi"
-                      ? "आंतरिक अंग एवं सुषुम्ना अक्ष"
-                      : "INTERNAL ORGANS & PRANIC AXIS"}
+                      ? "आंतरिक अंग एवं अंतःस्रावी तंत्र"
+                      : "INTERNAL ORGANS & ENDOCRINE SYSTEMS"}
                   </text>
 
-                  {/* Translucent 3D Upper/Full Body Outline */}
                   <circle
                     cx="100"
                     cy="42"
@@ -634,11 +704,220 @@ export function AnatomyVisualizer({
                     <rect x="75" y="160" width="50" height="40" rx="14" strokeWidth="1.4" />
                   </g>
                 </g>
+              ) : (
+                /* ================= CHAKRAS & NADIS SUBTLE PHYSIOLOGY VIEW ================= */
+                <g transform="translate(0, 8)" data-testid="anatomy-chakras-svg">
+                  <text
+                    x="210"
+                    y="12"
+                    textAnchor="middle"
+                    fill={isDark ? "#C4B5FD" : "#5B21B6"}
+                    fontSize="9.5"
+                    fontWeight="700"
+                    letterSpacing="1"
+                  >
+                    {language === "hi"
+                      ? "सप्त चक्र एवं इड़ा • पिंगला • सुषुम्ना नाड़ी पथ"
+                      : "SEVEN CHAKRAS & IDA • PINGALA • SUSHUMNA NADIS"}
+                  </text>
+
+                  {/* Meditative Seated Lotus Silhouette */}
+                  <circle
+                    cx="210"
+                    cy="52"
+                    r="21"
+                    fill="url(#gradBodyShell)"
+                    stroke={shellStroke}
+                    strokeWidth="1.3"
+                  />
+                  <rect x="202" y="72" width="16" height="14" rx="5" fill="url(#gradBodyShell)" />
+                  <path
+                    d="M158,88 Q210,78 262,88 L252,208 Q210,218 168,208 Z"
+                    fill="url(#gradBodyShell)"
+                    stroke={shellStroke}
+                    strokeWidth="1.3"
+                  />
+                  {/* Crossed Padmasana / Siddhasana Base */}
+                  <path
+                    d="M128,224 Q165,202 210,212 Q255,202 292,224 Q266,246 210,242 Q154,246 128,224 Z"
+                    fill="url(#gradBodyShell)"
+                    stroke={shellStroke}
+                    strokeWidth="1.3"
+                  />
+
+                  {/* Ida Nadi (Lunar Left Helical Channel) */}
+                  <path
+                    d="M210,212 C178,198 178,170 210,156 C242,142 242,132 210,120 C178,106 178,96 210,84 C236,72 192,64 210,56"
+                    fill="none"
+                    stroke="#38BDF8"
+                    strokeWidth={chakraSet.has("ida_nadi") || selectedChakra === "ida_nadi" ? "3" : "1.7"}
+                    strokeDasharray={chakraSet.has("ida_nadi") ? undefined : "3 2"}
+                    opacity={chakraSet.has("ida_nadi") || selectedChakra === "ida_nadi" ? 1 : 0.55}
+                    filter={chakraSet.has("ida_nadi") ? "url(#anatomyGlow)" : undefined}
+                    className="cursor-pointer"
+                    onClick={() => setSelectedChakra("ida_nadi")}
+                  />
+
+                  {/* Pingala Nadi (Solar Right Helical Channel) */}
+                  <path
+                    d="M210,212 C242,198 242,170 210,156 C178,142 178,132 210,120 C242,106 242,96 210,84 C184,72 228,64 210,56"
+                    fill="none"
+                    stroke="#F59E0B"
+                    strokeWidth={
+                      chakraSet.has("pingala_nadi") || selectedChakra === "pingala_nadi" ? "3" : "1.7"
+                    }
+                    strokeDasharray={chakraSet.has("pingala_nadi") ? undefined : "3 2"}
+                    opacity={
+                      chakraSet.has("pingala_nadi") || selectedChakra === "pingala_nadi" ? 1 : 0.55
+                    }
+                    filter={chakraSet.has("pingala_nadi") ? "url(#anatomyGlow)" : undefined}
+                    className="cursor-pointer"
+                    onClick={() => setSelectedChakra("pingala_nadi")}
+                  />
+
+                  {/* Sushumna Nadi (Central Spinal Channel) */}
+                  <line
+                    x1="210"
+                    y1="214"
+                    x2="210"
+                    y2="36"
+                    stroke={
+                      chakraSet.has("sushumna_nadi") || selectedChakra === "sushumna_nadi"
+                        ? "url(#gradSushumna)"
+                        : isDark
+                          ? "#64748B"
+                          : "#94A3B8"
+                    }
+                    strokeWidth={
+                      chakraSet.has("sushumna_nadi") || selectedChakra === "sushumna_nadi" ? "5.5" : "3"
+                    }
+                    strokeLinecap="round"
+                    filter={
+                      chakraSet.has("sushumna_nadi") || selectedChakra === "sushumna_nadi"
+                        ? "url(#anatomyGlow)"
+                        : undefined
+                    }
+                    className="cursor-pointer"
+                    onClick={() => setSelectedChakra("sushumna_nadi")}
+                  />
+
+                  {/* Nadi Quick Pills in Lower SVG Canvas */}
+                  {(
+                    [
+                      { key: "ida_nadi" as const, x: 96, labelEn: "Ida Nadi", labelHi: "इड़ा नाड़ी", color: "#38BDF8" },
+                      { key: "sushumna_nadi" as const, x: 210, labelEn: "Sushumna", labelHi: "सुषुम्ना", color: "#14B8A6" },
+                      { key: "pingala_nadi" as const, x: 324, labelEn: "Pingala Nadi", labelHi: "पिंगला नाड़ी", color: "#F59E0B" },
+                    ] as const
+                  ).map((nadi) => {
+                    const active = chakraSet.has(nadi.key) || selectedChakra === nadi.key;
+                    return (
+                      <g
+                        key={nadi.key}
+                        className="cursor-pointer"
+                        onClick={() => setSelectedChakra(nadi.key)}
+                      >
+                        <rect
+                          x={nadi.x - 46}
+                          y={274}
+                          width={92}
+                          height={24}
+                          rx={12}
+                          fill={active ? nadi.color : isDark ? "#1E293B" : "#FFFFFF"}
+                          fillOpacity={active ? 0.22 : 0.85}
+                          stroke={active ? nadi.color : shellStroke}
+                          strokeWidth={active ? "1.6" : "1"}
+                        />
+                        <text
+                          x={nadi.x}
+                          y={289}
+                          textAnchor="middle"
+                          fill={active ? (isDark ? "#F8FAFC" : "#0F172A") : isDark ? "#94A3B8" : "#475569"}
+                          fontSize="9.5"
+                          fontWeight={active ? "700" : "600"}
+                        >
+                          {language === "hi" ? nadi.labelHi : nadi.labelEn}
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  {/* 7 Chakra Nodes Along Sushumna */}
+                  {SEVEN_CHAKRA_NODES.map((node) => {
+                    const meta = CANONICAL_CHAKRA_CATALOG[node.key];
+                    const isTargeted = chakraSet.has(node.key);
+                    const isSelected = selectedChakra === node.key;
+                    const labelX = node.side === "left" ? 135 : 285;
+                    const anchor = node.side === "left" ? "end" : "start";
+
+                    return (
+                      <g
+                        key={node.key}
+                        className="cursor-pointer"
+                        onClick={() => setSelectedChakra(node.key)}
+                      >
+                        {/* Connector tick */}
+                        <line
+                          x1={node.side === "left" ? 140 : 222}
+                          y1={node.cy}
+                          x2={node.side === "left" ? 198 : 280}
+                          y2={node.cy}
+                          stroke={isTargeted || isSelected ? meta.accentHex : shellStroke}
+                          strokeWidth={isTargeted || isSelected ? "1.4" : "0.8"}
+                          strokeOpacity={isTargeted || isSelected ? 0.85 : 0.4}
+                        />
+
+                        {/* Outer Halo Ring when active */}
+                        {(isTargeted || isSelected) && (
+                          <circle
+                            cx="210"
+                            cy={node.cy}
+                            r={isSelected ? "13.5" : "11"}
+                            fill={meta.accentHex}
+                            fillOpacity={isDark ? 0.28 : 0.22}
+                            stroke={meta.accentHex}
+                            strokeWidth="1.2"
+                            filter="url(#anatomyGlow)"
+                          />
+                        )}
+
+                        {/* Inner Chakra Lotus Node */}
+                        <circle
+                          cx="210"
+                          cy={node.cy}
+                          r={isTargeted || isSelected ? "7.5" : "5.5"}
+                          fill={isTargeted || isSelected ? meta.accentHex : isDark ? "#334155" : "#CBD5E1"}
+                          stroke={isSelected ? (isDark ? "#FFFFFF" : "#0F172A") : meta.accentHex}
+                          strokeWidth={isSelected ? "2" : "1.3"}
+                        />
+
+                        {/* Side Label */}
+                        <text
+                          x={labelX}
+                          y={node.cy + 3}
+                          textAnchor={anchor}
+                          fill={
+                            isTargeted || isSelected
+                              ? isDark
+                                ? "#F8FAFC"
+                                : "#0F172A"
+                              : isDark
+                                ? "#94A3B8"
+                                : "#64748B"
+                          }
+                          fontSize="9.5"
+                          fontWeight={isTargeted || isSelected ? "700" : "500"}
+                        >
+                          {language === "hi" ? node.shortHi : node.shortEn}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </g>
               )}
             </svg>
           </div>
 
-          {/* Interactive Bilingual Anatomy Callout Card */}
+          {/* Interactive Bilingual Anatomy / Psychic Physiology Callout Cards */}
           {layerMode === "muscles" && activeMuscleMeta && (
             <div className="mt-4 rounded-2xl border border-amber-500/30 bg-amber-50/70 p-4 dark:border-amber-500/25 dark:bg-stone-900/80">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -683,6 +962,88 @@ export function AnatomyVisualizer({
             </div>
           )}
 
+          {layerMode === "chakras" && (
+            <div className="mt-4 space-y-3" data-testid="chakra-cards-list">
+              {displayedChakraKeys.map((key) => {
+                const meta = CANONICAL_CHAKRA_CATALOG[key];
+                const isTargeted = chakraSet.has(key);
+                const isSelected = selectedChakra === key;
+
+                return (
+                  <div
+                    key={key}
+                    onClick={() => setSelectedChakra(key)}
+                    className={`cursor-pointer rounded-2xl border p-4 transition ${
+                      isSelected
+                        ? "border-violet-500/50 bg-violet-50/80 shadow-sm dark:border-violet-400/45 dark:bg-stone-900/95"
+                        : "border-stone-200/90 bg-white/80 hover:border-stone-300 dark:border-stone-800 dark:bg-stone-900/60"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="h-3 w-3 rounded-full shrink-0"
+                          style={{ backgroundColor: meta.accentHex }}
+                        />
+                        <h4 className="text-sm font-bold text-stone-900 dark:text-white">
+                          {meta.sanskritName}
+                        </h4>
+                      </div>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                          isTargeted
+                            ? "border-violet-500/40 bg-violet-500/15 text-violet-900 dark:border-violet-400/40 dark:text-violet-200"
+                            : "border-stone-300 bg-stone-100 text-stone-600 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300"
+                        }`}
+                      >
+                        {isTargeted
+                          ? language === "hi"
+                            ? "सक्रिय प्राण केंद्र"
+                            : "Active Lesson Focus"
+                          : language === "hi"
+                            ? "संदर्भ केंद्र"
+                            : "Reference Node"}
+                      </span>
+                    </div>
+
+                    <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
+                      <div className="rounded-xl border border-stone-200/80 bg-white/90 p-2.5 dark:border-stone-800 dark:bg-stone-950/70">
+                        <dt className="text-[10px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                          {language === "hi" ? "स्थान (Location)" : "Location"}
+                        </dt>
+                        <dd className="mt-0.5 font-medium text-stone-800 dark:text-stone-200">
+                          {language === "hi" ? meta.locationHi : meta.locationEn}
+                        </dd>
+                      </div>
+
+                      <div className="rounded-xl border border-stone-200/80 bg-white/90 p-2.5 dark:border-stone-800 dark:bg-stone-950/70">
+                        <dt className="text-[10px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                          {language === "hi" ? "अंतःस्रावी ग्रंथि" : "Endocrine Gland"}
+                        </dt>
+                        <dd className="mt-0.5 font-medium text-stone-800 dark:text-stone-200">
+                          {language === "hi" ? meta.endocrineGlandHi : meta.endocrineGlandEn}
+                        </dd>
+                      </div>
+
+                      <div className="rounded-xl border border-stone-200/80 bg-white/90 p-2.5 dark:border-stone-800 dark:bg-stone-950/70">
+                        <dt className="text-[10px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                          {language === "hi" ? "तंत्रिका जाल" : "Nerve Plexus"}
+                        </dt>
+                        <dd className="mt-0.5 font-medium text-stone-800 dark:text-stone-200">
+                          {language === "hi" ? meta.nervePlexusHi : meta.nervePlexusEn}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    <p className="mt-2.5 text-xs leading-relaxed text-stone-700 dark:text-stone-300">
+                      {language === "hi" ? meta.benefitHi : meta.benefitEn}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {/* Clickable Bilingual Selector Chips */}
           <div className="mt-4 flex flex-wrap gap-2">
             {layerMode === "muscles"
@@ -708,24 +1069,43 @@ export function AnatomyVisualizer({
                     </button>
                   );
                 })
-              : targetOrgans.map((key) => {
-                  const meta = CANONICAL_ORGAN_CATALOG[key];
-                  const isSelected = selectedOrgan === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setSelectedOrgan(key)}
-                      className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-                        isSelected
-                          ? "border-emerald-500 bg-emerald-500/20 text-emerald-900 dark:border-emerald-400 dark:bg-emerald-500/25 dark:text-emerald-100"
-                          : "border-stone-300 bg-white text-stone-700 hover:border-stone-400 dark:border-stone-800 dark:bg-stone-900/70 dark:text-stone-300 dark:hover:border-stone-600"
-                      }`}
-                    >
-                      ✦ {language === "hi" ? meta.labelHi : meta.labelEn}
-                    </button>
-                  );
-                })}
+              : layerMode === "organs"
+                ? targetOrgans.map((key) => {
+                    const meta = CANONICAL_ORGAN_CATALOG[key];
+                    const isSelected = selectedOrgan === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setSelectedOrgan(key)}
+                        className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                          isSelected
+                            ? "border-emerald-500 bg-emerald-500/20 text-emerald-900 dark:border-emerald-400 dark:bg-emerald-500/25 dark:text-emerald-100"
+                            : "border-stone-300 bg-white text-stone-700 hover:border-stone-400 dark:border-stone-800 dark:bg-stone-900/70 dark:text-stone-300 dark:hover:border-stone-600"
+                        }`}
+                      >
+                        ✦ {language === "hi" ? meta.labelHi : meta.labelEn}
+                      </button>
+                    );
+                  })
+                : targetChakras.map((key) => {
+                    const meta = CANONICAL_CHAKRA_CATALOG[key];
+                    const isSelected = selectedChakra === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setSelectedChakra(key)}
+                        className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                          isSelected
+                            ? "border-violet-500 bg-violet-500/20 text-violet-950 dark:border-violet-400 dark:bg-violet-500/25 dark:text-violet-100"
+                            : "border-stone-300 bg-white text-stone-700 hover:border-stone-400 dark:border-stone-800 dark:bg-stone-900/70 dark:text-stone-300 dark:hover:border-stone-600"
+                        }`}
+                      >
+                        ☸ {language === "hi" ? meta.labelHi : meta.labelEn}
+                      </button>
+                    );
+                  })}
           </div>
         </>
       )}
