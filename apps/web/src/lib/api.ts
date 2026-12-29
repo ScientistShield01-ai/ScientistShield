@@ -13,7 +13,15 @@ export interface HealthFetchResult {
 }
 
 export function getApiBaseUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_API_URL ?? "http://192.168.240.1:3000";
+  if (typeof window !== "undefined") {
+    // In the browser, always use same-origin relative paths (`/api/v1/*`) proxied by Next.js rewrites.
+    // This eliminates cross-origin failures and hardcoded bridge-IP timeouts across localhost / LAN hosts.
+    return "";
+  }
+  const raw =
+    process.env.INTERNAL_API_URL ??
+    process.env.API_INTERNAL_URL ??
+    "http://127.0.0.1:3001";
   return raw.replace(/\/+$/, "");
 }
 

@@ -6,75 +6,246 @@
   :root {
     color-scheme: light;
 
-    /* Calm studio ivory / crisp white surfaces */
-    --bg-canvas: #f8fafc;
-    --bg-canvas-rgb: 248 250 252;
-    --bg-studio-canvas: #faf8f5;
-    --bg-studio-canvas-rgb: 250 248 245;
-    --bg-surface: #ffffff;
+    /* ======================================================================
+       SCIENTIST SHIELD — LIGHT MODE SEMANTIC TOKENS
+       ====================================================================== */
+    --bg-canvas: #F5F7FB;
+    --bg-canvas-rgb: 245 247 251;
+    --bg-secondary: #EEF2F7;
+    --bg-secondary-rgb: 238 242 247;
+    --bg-studio-canvas: #F5F7FB;
+    --bg-studio-canvas-rgb: 245 247 251;
+    --bg-surface: #FFFFFF;
     --bg-surface-rgb: 255 255 255;
-    --bg-surface-elevated: #ffffff;
+    --bg-surface-elevated: #FFFFFF;
     --bg-surface-elevated-rgb: 255 255 255;
-    --bg-surface-muted: #f1f5f9;
-    --bg-surface-muted-rgb: 241 245 249;
+    --bg-surface-muted: #EEF2F7;
+    --bg-surface-muted-rgb: 238 242 247;
 
-    /* Crisp slate typography */
-    --text-primary: #0f172a;
+    /* Accessible Slate Typography (WCAG 2.2 AA+ verified across all surfaces) */
+    --text-primary: #0F172A;
     --text-primary-rgb: 15 23 42;
     --text-secondary: #334155;
     --text-secondary-rgb: 51 65 85;
-    --text-muted: #64748b;
-    --text-muted-rgb: 100 116 139;
+    --text-muted: #475569;
+    --text-muted-rgb: 71 85 105;
 
-    /* Subtle studio borders & focus tokens */
-    --border-subtle: #e2e8f0;
-    --border-subtle-rgb: 226 232 240;
-    --border-strong: #cbd5e1;
-    --border-strong-rgb: 203 213 225;
-    --accent-primary: #0284c7;
-    --ring-focus: #0ea5e9;
+    /* Accents & Focus (High-contrast accessible royal blue on light glass) */
+    --accent-primary: #1D4ED8;
+    --accent-primary-rgb: 29 78 216;
+    --accent-secondary: #0E7490;
+    --accent-secondary-rgb: 14 116 144;
+    --ring-focus: #1D4ED8;
+
+    /* Borders, Glass & Elevation */
+    --border-subtle: #DCE4F0;
+    --border-subtle-rgb: 220 228 240;
+    --border-strong: #C2CFE0;
+    --border-strong-rgb: 194 207 224;
+    --glass-fill: rgba(255, 255, 255, 0.82);
+    --glass-fill-elevated: rgba(255, 255, 255, 0.94);
+    --glass-border: rgba(15, 23, 42, 0.08);
+    --glass-highlight: rgba(255, 255, 255, 0.95);
+    --shadow-card: 0 10px 30px -10px rgba(15, 23, 42, 0.07), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+    --shadow-glow: 0 12px 32px -8px rgba(37, 99, 235, 0.18);
+
+    /* Module-Specific Semantic Accents */
+    --mod-fitness-rgb: 16 185 129;
+    --mod-programming-rgb: 124 58 237;
+    --mod-ai-rgb: 2 132 199;
+    --mod-robotics-rgb: 217 119 6;
+
+    /* Typography Families */
+    --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
   .dark {
     color-scheme: dark;
 
-    /* Deep obsidian / slate surfaces */
-    --bg-canvas: #020617;
-    --bg-canvas-rgb: 2 6 23;
-    --bg-studio-canvas: #0c0f14;
-    --bg-studio-canvas-rgb: 12 15 20;
-    --bg-surface: #0f172a;
-    --bg-surface-rgb: 15 23 42;
-    --bg-surface-elevated: #1e293b;
-    --bg-surface-elevated-rgb: 30 41 59;
-    --bg-surface-muted: #090d16;
-    --bg-surface-muted-rgb: 9 13 22;
+    /* ======================================================================
+       SCIENTIST SHIELD — DARK MODE SEMANTIC TOKENS (APPROVED MOCKUP PALETTE)
+       ====================================================================== */
+    --bg-canvas: #030B18;
+    --bg-canvas-rgb: 3 11 24;
+    --bg-secondary: #071426;
+    --bg-secondary-rgb: 7 20 38;
+    --bg-studio-canvas: #030B18;
+    --bg-studio-canvas-rgb: 3 11 24;
+    --bg-surface: #0D2035;
+    --bg-surface-rgb: 13 32 53;
+    --bg-surface-elevated: #122A46;
+    --bg-surface-elevated-rgb: 18 42 70;
+    --bg-surface-muted: #071426;
+    --bg-surface-muted-rgb: 7 20 38;
 
-    /* Soft high-legibility dark-mode text */
-    --text-primary: #f8fafc;
+    /* High-Legibility Futuristic Dark Typography (WCAG 2.2 AA+ verified) */
+    --text-primary: #F8FAFC;
     --text-primary-rgb: 248 250 252;
-    --text-secondary: #cbd5e1;
-    --text-secondary-rgb: 203 213 225;
-    --text-muted: #94a3b8;
-    --text-muted-rgb: 148 163 184;
+    --text-secondary: #C4D2E3;
+    --text-secondary-rgb: 196 210 227;
+    --text-muted: #9FB0C7;
+    --text-muted-rgb: 159 176 199;
 
-    /* Muted obsidian borders & focus tokens */
-    --border-subtle: #1e293b;
-    --border-subtle-rgb: 30 41 59;
-    --border-strong: #334155;
-    --border-strong-rgb: 51 65 85;
-    --accent-primary: #38bdf8;
-    --ring-focus: #38bdf8;
+    /* Accents & Focus */
+    --accent-primary: #00D9FF;
+    --accent-primary-rgb: 0 217 255;
+    --accent-secondary: #2563EB;
+    --accent-secondary-rgb: 37 99 235;
+    --ring-focus: #00D9FF;
+
+    /* Liquid Glass Borders & Elevation */
+    --border-subtle: #16304D;
+    --border-subtle-rgb: 22 48 77;
+    --border-strong: #23476E;
+    --border-strong-rgb: 35 71 110;
+    --glass-fill: rgba(13, 32, 53, 0.72);
+    --glass-fill-elevated: rgba(16, 38, 64, 0.88);
+    --glass-border: rgba(125, 211, 252, 0.16);
+    --glass-highlight: rgba(0, 217, 255, 0.12);
+    --shadow-card: 0 18px 42px -12px rgba(2, 8, 20, 0.72), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+    --shadow-glow: 0 0 28px -4px rgba(0, 217, 255, 0.28);
+
+    /* Module-Specific Semantic Accents */
+    --mod-fitness-rgb: 16 185 129;
+    --mod-programming-rgb: 168 85 247;
+    --mod-ai-rgb: 0 217 255;
+    --mod-robotics-rgb: 245 158 11;
   }
 
   html {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
   }
 
   body {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
-    @apply antialiased selection:bg-sky-500/20;
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+    @apply antialiased selection:bg-cyan-400/25 selection:text-ink-primary;
+  }
+
+  /* Universal accessible keyboard focus indicator (WCAG 2.2 AA 2.4.11 / 2.4.13) */
+  :focus-visible {
+    outline: 2px solid var(--ring-focus);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Adaptive Liquid Glass Panel */
+  .ss-glass {
+    background: var(--glass-fill);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow-card);
+    backdrop-filter: blur(16px) saturate(145%);
+    -webkit-backdrop-filter: blur(16px) saturate(145%);
+  }
+
+  .ss-glass-elevated {
+    background: var(--glass-fill-elevated);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow-card), var(--shadow-glow);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+  }
+
+  /* Bento Card with Subtle Rim Light & Hover Depth */
+  .ss-bento-card {
+    background: var(--glass-fill);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow-card);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    transition:
+      transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .ss-bento-card-interactive:hover {
+    transform: translateY(-2px);
+    border-color: rgba(var(--accent-primary-rgb), 0.42);
+    box-shadow: var(--shadow-card), var(--shadow-glow);
+  }
+
+  /* Futuristic Atmospheric Mesh Backdrop */
+  .ss-mesh-backdrop {
+    background-image:
+      radial-gradient(ellipse 70% 45% at 50% -10%, rgba(var(--accent-primary-rgb), 0.14), transparent 68%),
+      radial-gradient(ellipse 45% 35% at 85% 18%, rgba(var(--accent-secondary-rgb), 0.12), transparent 65%),
+      radial-gradient(ellipse 40% 35% at 12% 25%, rgba(139, 92, 246, 0.08), transparent 65%);
+  }
+
+  /* Primary Glowing Cyan/Blue CTA Pill */
+  .ss-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-[transform,filter,box-shadow] duration-200;
+    background: linear-gradient(135deg, #2563EB 0%, #0891B2 100%);
+    color: #FFFFFF;
+    box-shadow: 0 8px 22px -6px rgba(37, 99, 235, 0.45);
+  }
+
+  .ss-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+
+  .dark .ss-btn-primary {
+    background: linear-gradient(135deg, #00E5FF 0%, #00B8E6 55%, #22D3EE 100%);
+    color: #031122;
+    box-shadow: 0 0 24px -2px rgba(0, 217, 255, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+
+  /* Secondary Glass Outline Pill */
+  .ss-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-[transform,border-color,box-shadow] duration-200;
+    background: var(--glass-fill);
+    border: 1px solid rgba(var(--border-strong-rgb), 0.85);
+    color: var(--text-primary);
+  }
+
+  .ss-btn-secondary:hover:not(:disabled) {
+    border-color: rgba(var(--accent-primary-rgb), 0.6);
+    background: rgba(var(--accent-primary-rgb), 0.08);
+  }
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.42);
+}
+
+/* Strictly honor prefers-reduced-motion (Section 17 & WCAG 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .ss-bento-card-interactive:hover,
+  .ss-btn-primary:hover {
+    transform: none !important;
   }
 }

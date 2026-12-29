@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Allows isolated verification builds (e.g. NEXT_DIST_DIR=.next-verify) without clobbering a running `next dev`.
+  distDir: process.env.NEXT_DIST_DIR ?? ".next",
+  poweredByHeader: false,
   transpilePackages: ["@repo/contracts"],
   images: {
     remotePatterns: [

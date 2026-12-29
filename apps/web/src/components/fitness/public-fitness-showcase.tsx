@@ -11,7 +11,9 @@ import {
 } from "@repo/contracts";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { PublicFooter } from "@/components/layout/public-footer";
+import { PublicNavbar } from "@/components/layout/public-navbar";
+import { Badge } from "@/components/ui/primitives";
 import { AnatomyVisualizer } from "./anatomy-visualizer";
 import {
   clearActiveGloFilters,
@@ -167,13 +169,15 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-stone-900 dark:bg-[#0C0F14] dark:text-stone-100">
+    <div className="min-h-screen bg-canvas text-ink-primary ss-mesh-backdrop">
+      <PublicNavbar />
+
       {/* ================================================================== */}
-      {/* SINGLE-ROW SERENE GLO.COM TOP BAR (NO HEADER LANGUAGE TOGGLE)      */}
+      {/* UNIFIED FITNESS MODULE SUB-HEADER BAR                              */}
       {/* ================================================================== */}
-      <header className="sticky top-0 z-40 border-b border-stone-200/85 bg-white/95 backdrop-blur-md dark:border-stone-800/85 dark:bg-[#0C0F14]/95">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-6">
-          <div className="flex h-full items-center gap-7 sm:gap-9">
+      <div className="border-b border-border-subtle/80 bg-secondary/75 backdrop-blur-md dark:border-emerald-400/15 dark:bg-[#061325]/85">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex h-full items-center gap-6 sm:gap-8">
             <GloBrandMark
               onClick={() => {
                 setOpenedLessonId(null);
@@ -181,7 +185,7 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
               }}
             />
 
-            <nav aria-label="Public studio navigation" className="flex h-full items-center gap-5 sm:gap-7">
+            <nav aria-label="Public studio navigation" className="flex h-full items-center gap-4 sm:gap-6">
               {(
                 [
                   { key: "today" as const, label: "Today" },
@@ -199,10 +203,10 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
                       setOpenedLessonId(null);
                       setActiveTab(tab.key);
                     }}
-                    className={`relative inline-flex h-full items-center text-sm font-medium transition-colors focus-visible:outline-none ${
+                    className={`relative inline-flex h-full items-center text-xs sm:text-sm font-semibold transition-colors focus-visible:outline-none ${
                       isActive
-                        ? "text-stone-950 after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-stone-950 dark:text-white dark:after:bg-white"
-                        : "text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+                        ? "text-emerald-700 after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-emerald-500 dark:text-emerald-300 dark:after:bg-emerald-400"
+                        : "text-ink-secondary hover:text-ink-primary"
                     }`}
                   >
                     {tab.label}
@@ -212,25 +216,20 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
             </nav>
           </div>
 
-          <div className="flex items-center gap-3">
-            <ThemeToggle />
-
-            <Link
-              href="/login"
-              className="hidden text-xs font-medium text-stone-600 transition hover:text-stone-950 sm:inline-block dark:text-stone-300 dark:hover:text-white"
-            >
-              Sign in
-            </Link>
+          <div className="flex items-center gap-2.5">
+            <Badge tone="fitness" className="hidden md:inline-flex">
+              Public Preview • Bilingual Reader
+            </Badge>
 
             <Link
               href="/dashboard/fitness"
-              className="rounded-full bg-stone-900 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-stone-800 dark:bg-white dark:text-stone-950 dark:hover:bg-stone-200"
+              className="rounded-full bg-gradient-to-r from-emerald-600 to-teal-500 px-4 py-1.5 text-xs font-bold text-white shadow-sm transition hover:brightness-110 dark:from-emerald-400 dark:to-teal-400 dark:text-[#03131A]"
             >
-              Open Studio
+              Open Member Studio
             </Link>
           </div>
         </div>
-      </header>
+      </div>
 
       {/* ================================================================== */}
       {/* INTERACTIVE CLASS PREVIEW STUDIO WHEN A CARD IS CLICKED            */}
@@ -465,7 +464,7 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
         <>
           {/* ---------------- VIEW: SEARCH (DEFAULT ACTIVE) ---------------- */}
           {activeTab === "search" && (
-            <div>
+            <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
               <GloSearchHero
                 filters={filters}
                 onChange={setFilters}
@@ -473,7 +472,7 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
                 hierarchySummary={showcase?.hierarchySummary ?? null}
               />
 
-              <main className="mx-auto max-w-7xl space-y-16 px-6 py-10">
+              <main id="main-content" className="space-y-14 py-10">
                 {/* 1. Hierarchical Guided Programs & Skill Trees Row */}
                 {filteredPaths.length > 0 && (
                   <section aria-label={activeHeadings.programsHeading}>
@@ -672,6 +671,8 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
         onClose={() => setDrawerProgramId(null)}
         onOpenLesson={openLessonPreview}
       />
+
+      <PublicFooter apiOnline={showcase !== null} />
     </div>
   );
 }

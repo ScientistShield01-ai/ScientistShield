@@ -1,448 +1,521 @@
 import {
-  BOUNDED_CONTEXTS,
-  type BoundedContext,
-  type ServiceHealthStatus,
-  type SystemHealthStatus,
-} from "@repo/contracts";
+  Activity,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Code2,
+  Database,
+  Headphones,
+  LayoutGrid,
+  Lock,
+  Rocket,
+  Shield,
+  Sparkles,
+} from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { RefreshStatusButton } from "@/components/refresh-status-button";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { OverviewModalTrigger } from "@/components/landing/overview-modal-trigger";
+import { PublicFooter } from "@/components/layout/public-footer";
+import { PublicNavbar } from "@/components/layout/public-navbar";
+import {
+  HeroHolographicShield,
+  SunriseExplorerBackdrop,
+} from "@/components/ui/brand-illustrations";
+import { LandingModuleCard } from "@/components/ui/module-card";
+import { Badge, GlassPanel } from "@/components/ui/primitives";
 import { fetchSystemHealth } from "@/lib/api";
+import { ORDERED_MODULE_KEYS } from "@/lib/design-tokens";
+import { fetchPublicFitnessShowcase } from "@/lib/fitness-api";
 
 export const dynamic = "force-dynamic";
 
-const BOUNDED_CONTEXT_METADATA: Record<
-  BoundedContext,
-  { title: string; description: string; badge: string; publicHref?: string; publicCta?: string }
-> = {
-  core: {
-    title: "Core Platform",
-    description: "Identity, multi-tenancy, authentication, RBAC, billing, and audit logs.",
-    badge: "Schema: core",
-  },
-  fitness: {
-    title: "Fitness Studio — Yoga & Calisthenics",
-    description:
-      "Glo-style Yoga (Asana, Pranayama, Bandha, Mudra & Meditation) and peer Calisthenics skill progressions with a bilingual (Hindi/English) Kindle + Speechify audio reader and 3-mode anatomy/chakra visualizer.",
-    badge: "Schema: fitness",
-    publicHref: "/fitness",
-    publicCta: "Explore Fitness Studio →",
-  },
-  programming: {
-    title: "Programming Domain",
-    description: "Software engineering exercises, code submissions, and MinIO artifact keys.",
-    badge: "Schema: programming",
-  },
-  ai: {
-    title: "AI Gateway & RAG",
-    description: "pgvector embeddings and sole internal X-Internal-Token gateway to ai-service.",
-    badge: "Schema: ai • Internal Proxy",
-  },
-  robotics: {
-    title: "Robotics Domain",
-    description: "Hardware profiles, firmware registries, telemetry, and control simulations.",
-    badge: "Schema: robotics",
+export const metadata: Metadata = {
+  title: "Scientist Shield — Learn. Build. Evolve.",
+  description:
+    "A unified modular technology and human performance platform to master Fitness, Programming, Artificial Intelligence, and Robotics — learn, practice, build real projects, and grow yourself.",
+  alternates: {
+    canonical: "/",
   },
 };
 
-function systemBadgeStyles(status: SystemHealthStatus | "offline"): {
-  label: string;
-  classes: string;
-  dot: string;
-} {
-  switch (status) {
-    case "ok":
-      return {
-        label: "All Systems Operational",
-        classes:
-          "border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-300",
-        dot: "bg-emerald-500 dark:bg-emerald-400",
-      };
-    case "degraded":
-      return {
-        label: "Partially Degraded",
-        classes:
-          "border-amber-600/30 bg-amber-500/10 text-amber-800 dark:border-amber-500/30 dark:text-amber-300",
-        dot: "bg-amber-500 dark:bg-amber-400",
-      };
-    case "down":
-      return {
-        label: "Service Disruption",
-        classes:
-          "border-rose-600/30 bg-rose-500/10 text-rose-700 dark:border-rose-500/30 dark:text-rose-300",
-        dot: "bg-rose-500 dark:bg-rose-400",
-      };
-    case "offline":
-      return {
-        label: "API Gateway Offline",
-        classes:
-          "border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600/50 dark:bg-slate-800/70 dark:text-slate-300",
-        dot: "bg-slate-500 dark:bg-slate-400",
-      };
-  }
-}
+export default async function LandingPage() {
+  const [health, fitnessShowcase] = await Promise.all([
+    fetchSystemHealth(),
+    fetchPublicFitnessShowcase(),
+  ]);
 
-function componentStatusStyles(status: ServiceHealthStatus | "offline"): {
-  label: string;
-  badge: string;
-} {
-  switch (status) {
-    case "up":
-      return {
-        label: "UP",
-        badge:
-          "border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-300",
-      };
-    case "degraded":
-      return {
-        label: "DEGRADED",
-        badge:
-          "border-amber-600/30 bg-amber-500/10 text-amber-800 dark:border-amber-500/30 dark:text-amber-300",
-      };
-    case "unconfigured":
-      return {
-        label: "UNCONFIGURED",
-        badge:
-          "border-amber-600/30 bg-amber-500/10 text-amber-800 dark:border-amber-500/30 dark:text-amber-300",
-      };
-    case "down":
-      return {
-        label: "DOWN",
-        badge:
-          "border-rose-600/30 bg-rose-500/10 text-rose-700 dark:border-rose-500/30 dark:text-rose-300",
-      };
-    case "offline":
-      return {
-        label: "UNREACHABLE",
-        badge:
-          "border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-600/50 dark:bg-slate-800 dark:text-slate-400",
-      };
-  }
-}
+  const featuredPaths = fitnessShowcase?.paths.slice(0, 4) ?? [];
+  const totalSeededClasses = fitnessShowcase?.hierarchySummary.totals.lessonCount ?? 0;
+  const totalSeededPrograms = fitnessShowcase?.hierarchySummary.totals.pathCount ?? 0;
 
-export default async function SystemStatusPage() {
-  const health = await fetchSystemHealth();
-  const payload = health.payload;
-
-  const overallState: SystemHealthStatus | "offline" = payload ? payload.status : "offline";
-  const banner = systemBadgeStyles(overallState);
-
-  const apiComponent = componentStatusStyles(health.reachable ? "up" : "offline");
-  const dbComponent = componentStatusStyles(
-    payload ? payload.checks.database.status : "offline",
-  );
-  const aiComponent = componentStatusStyles(
-    payload?.checks.aiService ? payload.checks.aiService.status : "offline",
-  );
-
-  const activeModules = new Set<BoundedContext>(payload?.modules ?? []);
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Scientist Shield",
+    applicationCategory: "EducationalApplication",
+    operatingSystem: "Web",
+    description:
+      "Unified modular SaaS platform for Fitness (Yoga & Calisthenics), Programming, Artificial Intelligence Knowledge RAG, and Robotics.",
+  };
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-12">
-      {/* Header */}
-      <header className="flex flex-col gap-6 border-b border-slate-200 pb-8 lg:flex-row lg:items-center lg:justify-between dark:border-slate-800">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="rounded-md border border-sky-600/30 bg-sky-500/10 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-sky-700 dark:border-sky-500/30 dark:text-sky-300">
-              Modular Monolith
-            </span>
-            {payload && (
-              <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                {payload.service} v{payload.version} ({payload.environment})
-              </span>
-            )}
-          </div>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            ScientistShield System Status
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Live contract-validated telemetry from{" "}
-            <code className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-sky-700 dark:border-transparent dark:bg-slate-900 dark:text-sky-300">
-              {health.endpoint}
-            </code>
-          </p>
-        </div>
+    <div className="min-h-screen bg-canvas text-ink-primary">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <ThemeToggle />
+      <PublicNavbar />
+
+      <main id="main-content" className="relative overflow-hidden">
+        {/* ================================================================ */}
+        {/* 1. FUTURISTIC HERO SECTION (APPROVED LANDING MOCKUP)             */}
+        {/* ================================================================ */}
+        <section
+          aria-label="Hero"
+          className="relative overflow-hidden border-b border-border-subtle/60 pt-10 pb-16 sm:pt-14 sm:pb-20 dark:border-cyan-400/10"
+        >
+          {/* Ambient Futuristic Horizon & Mountain Ridges */}
           <div
-            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold ${banner.classes}`}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_65%_35%,rgba(0,217,255,0.14),transparent_68%),radial-gradient(ellipse_50%_45%_at_18%_20%,rgba(37,99,235,0.12),transparent_65%)]"
+          />
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 1440 240"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-32 w-full opacity-20 sm:h-44 dark:opacity-70"
           >
-            <span className={`h-2 w-2 rounded-full ${banner.dot}`} />
-            {banner.label}
-          </div>
-          <RefreshStatusButton />
-          <Link
-            href="/fitness"
-            className="rounded-lg border border-amber-500/40 bg-amber-500/15 px-3.5 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-500/25 dark:text-amber-200"
-          >
-            Fitness Studio
-          </Link>
-          <Link
-            href="/login"
-            className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-sky-500/50 hover:text-slate-950 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:shadow-none dark:hover:text-white"
-          >
-            Sign In
-          </Link>
-          <Link
-            href="/register"
-            className="rounded-lg border border-sky-500/40 bg-sky-500/15 px-3.5 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-500/25 dark:text-sky-300"
-          >
-            Register
-          </Link>
-          <Link
-            href="/dashboard"
-            className="rounded-lg bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-sky-500 dark:bg-sky-500 dark:text-slate-950 dark:shadow-none dark:hover:bg-sky-400"
-          >
-            Dashboard
-          </Link>
-        </div>
-      </header>
+            <path
+              d="M0 240 L0 135 L95 78 L185 152 L275 112 L380 210 L1060 210 L1165 115 L1265 155 L1355 74 L1440 135 L1440 240 Z"
+              fill="currentColor"
+              className="text-slate-300 dark:text-[#081C36]"
+            />
+            <path
+              d="M0 240 L0 175 L125 118 L240 190 L355 240 L1095 240 L1205 182 L1320 118 L1440 178 L1440 240 Z"
+              fill="currentColor"
+              className="text-slate-200 dark:text-[#041022]"
+            />
+          </svg>
 
-      {/* Error / Offline Diagnostic Callout */}
-      {(!health.reachable || health.errorMessage) && (
-        <section className="mt-6 rounded-xl border border-amber-500/35 bg-amber-50/90 p-5 dark:border-amber-500/30 dark:bg-amber-950/20">
-          <h2 className="text-sm font-semibold text-amber-900 dark:text-amber-300">
-            API Gateway Connection Notice
-          </h2>
-          <p className="mt-1 text-xs text-amber-800/90 dark:text-amber-200/80">
-            Could not retrieve a healthy response from{" "}
-            <code className="font-mono">{health.endpoint}</code>
-            {health.errorMessage ? ` (${health.errorMessage})` : ""}. Ensure Docker infrastructure
-            and the NestJS API are running:
-          </p>
-          <pre className="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white p-3 font-mono text-xs text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
-            {`docker compose -f infrastructure/docker/docker-compose.yml up -d
-pnpm db:push
-pnpm dev`}
-          </pre>
+          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-8">
+            {/* Hero Copy Column */}
+            <div className="lg:col-span-6">
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3.5 py-1.5 text-xs font-semibold text-blue-800 backdrop-blur-md dark:border-cyan-400/35 dark:bg-[#0A1E38]/90 dark:text-cyan-200">
+                <Rocket aria-hidden="true" className="h-3.5 w-3.5 text-accent" />
+                <span>All-in-One Learning Platform</span>
+              </div>
+
+              <h1 className="mt-5 font-display text-4xl font-extrabold tracking-tight text-ink-primary sm:text-5xl xl:text-[56px] xl:leading-[1.08]">
+                Learn.{" "}
+                <span className="bg-gradient-to-r from-blue-600 via-cyan-500 to-teal-400 bg-clip-text text-transparent dark:from-[#00E5FF] dark:via-[#38BDF8] dark:to-[#2DD4BF]">
+                  Build.
+                </span>{" "}
+                Evolve.
+              </h1>
+
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-secondary sm:text-lg">
+                A unified platform to master{" "}
+                <strong className="font-semibold text-ink-primary">Fitness</strong>,{" "}
+                <strong className="font-semibold text-ink-primary">Programming</strong>,{" "}
+                <strong className="font-semibold text-ink-primary">
+                  Artificial Intelligence
+                </strong>{" "}
+                and <strong className="font-semibold text-ink-primary">Robotics</strong> — learn,
+                practice, build real projects and grow yourself.
+              </p>
+
+              {/* Primary & Secondary CTAs */}
+              <div className="mt-7 flex flex-wrap items-center gap-3.5">
+                <Link
+                  href="/register"
+                  data-testid="hero-get-started-cta"
+                  className="ss-btn-primary px-6 py-3 text-sm font-bold"
+                >
+                  <span>Get Started Free</span>
+                  <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                </Link>
+
+                <OverviewModalTrigger />
+              </div>
+
+              {/* Four Feature Trust Checks (Approved Landing Mockup Strip) */}
+              <ul className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs font-medium text-ink-secondary">
+                {[
+                  "Structured Learning",
+                  "Hands-on Projects",
+                  "Track Progress",
+                  "All-in-One Platform",
+                ].map((feature) => (
+                  <li key={feature} className="inline-flex items-center gap-1.5">
+                    <CheckCircle2
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0 text-emerald-600 dark:text-cyan-400"
+                    />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Futuristic Holographic "S" Shield + 4 Orbital Nodes */}
+            <div className="lg:col-span-6">
+              <HeroHolographicShield />
+            </div>
+          </div>
         </section>
-      )}
 
-      {/* Featured Fitness Studio Showcase Banner */}
-      <section className="mt-8 rounded-2xl border border-amber-300/80 bg-gradient-to-br from-amber-50/90 via-white to-teal-50/70 p-6 shadow-md dark:border-amber-500/25 dark:from-stone-900/90 dark:via-slate-900/90 dark:to-teal-950/50 dark:shadow-xl">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-amber-800 dark:border-amber-400/40 dark:text-amber-200">
-                Featured Studio Experience
-              </span>
-              <span className="font-mono text-xs text-teal-700 dark:text-teal-300">
-                हिन्दी + English • Kindle &amp; Speechify Audio Reader
-              </span>
+        {/* ================================================================ */}
+        {/* 2. FOUR CORE MODULE CARDS (APPROVED LANDING MOCKUP BENTO ROW)    */}
+        {/* ================================================================ */}
+        <section
+          id="modules"
+          aria-labelledby="core-modules-heading"
+          className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-16"
+        >
+          <div className="sr-only">
+            <h2 id="core-modules-heading">Four Core Domain Modules</h2>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            {ORDERED_MODULE_KEYS.map((moduleKey) => (
+              <LandingModuleCard key={moduleKey} moduleKey={moduleKey} />
+            ))}
+          </div>
+        </section>
+
+        {/* ================================================================ */}
+        {/* 3. HOW IT WORKS: 1 LEARN → 2 PRACTICE → 3 BUILD                  */}
+        {/* ================================================================ */}
+        <section
+          id="how-it-works"
+          aria-labelledby="how-it-works-heading"
+          className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14"
+        >
+          <div className="text-center">
+            <div className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-accent">
+              <span aria-hidden="true" className="h-px w-6 bg-accent/50" />
+              <span>How It Works</span>
+              <span aria-hidden="true" className="h-px w-6 bg-accent/50" />
             </div>
-            <h2 className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Fitness Studio — Yoga &amp; Calisthenics
+            <h2
+              id="how-it-works-heading"
+              className="mt-2 font-display text-2xl font-extrabold tracking-tight text-ink-primary sm:text-3xl"
+            >
+              A Simple Learning Flow
             </h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              Follow structured progressions from foundational primary poses to{" "}
-              <span className="font-medium text-amber-800 dark:text-amber-200">
-                Salamba Shirshasana (शीर्षासन)
-              </span>{" "}
-              and{" "}
-              <span className="font-medium text-teal-800 dark:text-teal-200">
-                Freestanding Handstands
-              </span>
-              —paired with a distraction-free YouTube studio player, live word-by-word bilingual
-              audio reading, and an interactive 2D/3D muscle &amp; organ anatomy visualizer.
+            <p className="mt-2 text-sm text-ink-secondary">
+              Go from learning to building, with a clear and practical path.
             </p>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-3">
-            <Link
-              href="/fitness"
-              className="rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-bold text-stone-950 shadow-sm transition hover:bg-amber-300"
+          <div className="mt-9 grid grid-cols-1 items-stretch gap-4 md:grid-cols-11">
+            {/* Step 1: Learn */}
+            <GlassPanel
+              as="article"
+              interactive
+              className="flex items-start gap-4 md:col-span-3 lg:p-6"
             >
-              Explore Public Fitness Page &rarr;
-            </Link>
-            <Link
-              href="/dashboard/fitness"
-              className="rounded-xl border border-teal-600/40 bg-teal-500/15 px-4 py-2.5 text-xs font-semibold text-teal-800 transition hover:bg-teal-500/25 dark:border-teal-500/40 dark:text-teal-200"
+              <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-sky-500/35 bg-sky-500/12 text-sky-700 dark:border-cyan-400/40 dark:bg-cyan-400/12 dark:text-cyan-300">
+                <BookOpen aria-hidden="true" className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="font-display text-base font-bold text-ink-primary">
+                  <span className="mr-1.5 text-accent">1</span>
+                  Learn
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                  Follow structured, high-quality content and sequential prerequisites at your own
+                  pace.
+                </p>
+              </div>
+            </GlassPanel>
+
+            {/* Arrow Connector 1 -> 2 */}
+            <div
+              aria-hidden="true"
+              className="hidden items-center justify-center text-accent md:flex md:col-span-1"
             >
-              Launch Member Studio
+              <ArrowRight className="h-5 w-5" />
+            </div>
+
+            {/* Step 2: Practice */}
+            <GlassPanel
+              as="article"
+              interactive
+              className="flex items-start gap-4 md:col-span-3 lg:p-6"
+            >
+              <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-blue-500/35 bg-blue-500/12 text-blue-700 dark:border-blue-400/40 dark:bg-blue-500/15 dark:text-blue-300">
+                <Code2 aria-hidden="true" className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="font-display text-base font-bold text-ink-primary">
+                  <span className="mr-1.5 text-blue-600 dark:text-sky-400">2</span>
+                  Practice
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                  Apply what you learn with guided sessions, bilingual study tools, and interactive
+                  exercises.
+                </p>
+              </div>
+            </GlassPanel>
+
+            {/* Arrow Connector 2 -> 3 */}
+            <div
+              aria-hidden="true"
+              className="hidden items-center justify-center text-accent md:flex md:col-span-1"
+            >
+              <ArrowRight className="h-5 w-5" />
+            </div>
+
+            {/* Step 3: Build */}
+            <GlassPanel
+              as="article"
+              interactive
+              className="flex items-start gap-4 md:col-span-3 lg:p-6"
+            >
+              <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-violet-500/35 bg-violet-500/12 text-violet-700 dark:border-violet-400/40 dark:bg-violet-500/15 dark:text-violet-300">
+                <Rocket aria-hidden="true" className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="font-display text-base font-bold text-ink-primary">
+                  <span className="mr-1.5 text-violet-600 dark:text-violet-400">3</span>
+                  Build
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                  Ingest knowledge bases, run experiments, and track real mastery across domains.
+                </p>
+              </div>
+            </GlassPanel>
+          </div>
+        </section>
+
+        {/* ================================================================ */}
+        {/* 4. PLATFORM BENEFITS & REAL LEARNING RESOURCES BENTO             */}
+        {/* ================================================================ */}
+        <section
+          id="resources"
+          aria-labelledby="platform-benefits-heading"
+          className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16"
+        >
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <Badge tone="accent" dot>
+                Unified Ecosystem Capabilities
+              </Badge>
+              <h2
+                id="platform-benefits-heading"
+                className="mt-2.5 font-display text-2xl font-extrabold tracking-tight text-ink-primary sm:text-3xl"
+              >
+                Engineered for Deep Mastery &amp; Production Security
+              </h2>
+              <p className="mt-1.5 max-w-2xl text-sm text-ink-secondary">
+                Every module runs inside a unified design and security architecture — combining
+                immersive learning tools with strict tenant isolation.
+              </p>
+            </div>
+            <Link
+              href="/status"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
+            >
+              <Activity aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>
+                {health.reachable && health.payload?.status === "ok"
+                  ? "All Core Services Operational"
+                  : "View Live System Status"}{" "}
+                &rarr;
+              </span>
             </Link>
           </div>
-        </div>
-      </section>
 
-      {/* Core Infrastructure Health Cards */}
-      <section className="mt-8">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          Core Runtime &amp; Infrastructure
-        </h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          {/* NestJS API Card */}
-          <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/60 dark:shadow-none">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
-                NestJS API Gateway
-              </span>
-              <span
-                className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${apiComponent.badge}`}
+          {/* Platform Benefits Bento Grid */}
+          <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
+            <GlassPanel interactive className="flex flex-col justify-between">
+              <div>
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
+                  <Headphones aria-hidden="true" className="h-5 w-5" />
+                </span>
+                <h3 className="mt-4 font-display text-base font-bold text-ink-primary">
+                  Bilingual Audio &amp; Anatomy Studio
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+                  Distraction-free video player paired with a Hindi/English Kindle + Speechify
+                  word-highlighted reader and 3-mode muscle, organ &amp; chakra map.
+                </p>
+              </div>
+              <Link
+                href="/fitness"
+                className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-300"
               >
-                {apiComponent.label}
-              </span>
-            </div>
-            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-              Global <code className="font-mono text-slate-800 dark:text-slate-300">/api/v1</code>{" "}
-              prefix with Zod contract validation &amp; strict module boundaries.
-            </p>
-            <dl className="mt-4 flex items-center justify-between border-t border-slate-200/80 pt-3 text-xs text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
+                <span>Preview Fitness Studio</span>
+                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+              </Link>
+            </GlassPanel>
+
+            <GlassPanel interactive className="flex flex-col justify-between">
               <div>
-                <dt className="inline">HTTP: </dt>
-                <dd className="inline font-mono text-slate-900 dark:text-slate-200">
-                  {health.httpStatus ?? "—"}
-                </dd>
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-sky-500/35 bg-sky-500/12 text-sky-700 dark:border-cyan-400/35 dark:text-cyan-300">
+                  <Sparkles aria-hidden="true" className="h-5 w-5" />
+                </span>
+                <h3 className="mt-4 font-display text-base font-bold text-ink-primary">
+                  Grounded pgvector Knowledge RAG
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+                  Ingest technical Markdown into MinIO, index 1536-dimensional embeddings in
+                  PostgreSQL 17, and query citations through our internal FastAPI proxy.
+                </p>
               </div>
+              <Link
+                href="/dashboard/ai"
+                className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
+              >
+                <span>Explore AI Workspace</span>
+                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+              </Link>
+            </GlassPanel>
+
+            <GlassPanel interactive className="flex flex-col justify-between">
               <div>
-                <dt className="inline">Uptime: </dt>
-                <dd className="inline font-mono text-slate-900 dark:text-slate-200">
-                  {payload ? `${payload.uptimeSeconds}s` : "—"}
-                </dd>
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-violet-500/35 bg-violet-500/12 text-violet-700 dark:text-violet-300">
+                  <Database aria-hidden="true" className="h-5 w-5" />
+                </span>
+                <h3 className="mt-4 font-display text-base font-bold text-ink-primary">
+                  Schema-Isolated Modular Monolith
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+                  Five bounded PostgreSQL schemas (<code className="font-mono">core</code>,{" "}
+                  <code className="font-mono">fitness</code>,{" "}
+                  <code className="font-mono">programming</code>,{" "}
+                  <code className="font-mono">ai</code>,{" "}
+                  <code className="font-mono">robotics</code>) with zero cross-schema foreign keys.
+                </p>
               </div>
-            </dl>
+              <Link
+                href="/status"
+                className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-violet-700 hover:underline dark:text-violet-300"
+              >
+                <span>Inspect Architecture</span>
+                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+              </Link>
+            </GlassPanel>
+
+            <GlassPanel interactive className="flex flex-col justify-between">
+              <div>
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/35 bg-amber-500/12 text-amber-800 dark:text-amber-300">
+                  <Lock aria-hidden="true" className="h-5 w-5" />
+                </span>
+                <h3 className="mt-4 font-display text-base font-bold text-ink-primary">
+                  Multi-Tenant RBAC &amp; Entitlements
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+                  Granular <code className="font-mono">OWNER</code>,{" "}
+                  <code className="font-mono">ADMIN</code>,{" "}
+                  <code className="font-mono">MEMBER</code>, and{" "}
+                  <code className="font-mono">VIEWER</code> roles with per-module entitlement
+                  guards and rotating JWT refresh families.
+                </p>
+              </div>
+              <Link
+                href="/login"
+                className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-amber-800 hover:underline dark:text-amber-300"
+              >
+                <span>Try Seeded Accounts</span>
+                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+              </Link>
+            </GlassPanel>
           </div>
 
-          {/* PostgreSQL 17 + pgvector Card */}
-          <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/60 dark:shadow-none">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
-                PostgreSQL 17 + pgvector
-              </span>
-              <span
-                className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${dbComponent.badge}`}
-              >
-                {dbComponent.label}
-              </span>
+          {/* Live Curriculum Learning Tracks (Real Seeded Showcase Data when Online) */}
+          {featuredPaths.length > 0 && (
+            <div className="mt-10">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-display text-lg font-bold text-ink-primary">
+                  Live Curriculum Tracks ({totalSeededPrograms} Programs • {totalSeededClasses}{" "}
+                  Guided Classes)
+                </h3>
+                <Link
+                  href="/fitness"
+                  className="text-xs font-semibold text-accent hover:underline"
+                >
+                  Browse Full Studio Catalog &rarr;
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {featuredPaths.map((path) => (
+                  <Link
+                    key={path.id}
+                    href="/fitness"
+                    className="group rounded-2xl border border-border-subtle bg-surface/80 p-4 transition hover:-translate-y-0.5 hover:border-accent/50 dark:bg-[#0B1C31]/85"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge tone={path.discipline === "CALISTHENICS" ? "accent" : "fitness"}>
+                        {path.discipline === "CALISTHENICS"
+                          ? "Calisthenics"
+                          : `Yoga • ${path.yogaSubModule ?? "Asana"}`}
+                      </Badge>
+                      <span className="font-mono text-[11px] text-ink-muted">
+                        {path.lessonCount} steps
+                      </span>
+                    </div>
+                    <h4 className="mt-3 line-clamp-1 font-display text-sm font-bold text-ink-primary group-hover:text-accent">
+                      {path.titleEn}
+                    </h4>
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
+                      {path.descriptionEn}
+                    </p>
+                  </Link>
+                ))}
+              </div>
             </div>
-            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-              {payload?.checks.database.message ??
-                "Schema-isolated Prisma storage across 5 bounded contexts with zero cross-schema FKs."}
-            </p>
-            <dl className="mt-4 flex items-center justify-between border-t border-slate-200/80 pt-3 text-xs text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
-              <div>
-                <dt className="inline">Latency: </dt>
-                <dd className="inline font-mono text-slate-900 dark:text-slate-200">
-                  {payload?.checks.database.latencyMs !== undefined
-                    ? `${payload.checks.database.latencyMs}ms`
-                    : "—"}
-                </dd>
-              </div>
-              <div>
-                <dt className="inline">Schemas: </dt>
-                <dd className="inline font-mono text-slate-900 dark:text-slate-200">5 isolated</dd>
-              </div>
-            </dl>
-          </div>
+          )}
+        </section>
 
-          {/* Internal FastAPI AI Service Proxy Card */}
-          <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/60 dark:shadow-none">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
-                Internal AI Proxy
-              </span>
-              <span
-                className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${aiComponent.badge}`}
+        {/* ================================================================ */}
+        {/* 5. FINAL CALL TO ACTION BANNER (APPROVED LANDING MOCKUP)         */}
+        {/* ================================================================ */}
+        <section
+          aria-labelledby="final-cta-heading"
+          className="mx-auto max-w-7xl px-4 pt-4 pb-16 sm:px-6 sm:pb-20"
+        >
+          <div className="relative overflow-hidden rounded-3xl border border-blue-500/30 bg-gradient-to-r from-white via-blue-50/70 to-indigo-50/80 p-7 shadow-glass sm:p-10 dark:border-cyan-400/30 dark:from-[#07162B] dark:via-[#0B1E3B] dark:to-[#19163C]">
+            <SunriseExplorerBackdrop />
+
+            <div className="relative z-10 max-w-2xl">
+              <h2
+                id="final-cta-heading"
+                className="font-display text-2xl font-extrabold tracking-tight text-ink-primary sm:text-3xl"
               >
-                {aiComponent.label}
-              </span>
+                Start Your Learning Journey Today
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-ink-secondary sm:text-base">
+                Join Scientist Shield and build the skills for a healthier, smarter and more
+                advanced you.
+              </p>
+
+              <div className="mt-6 flex flex-wrap items-center gap-3.5">
+                <Link href="/register" className="ss-btn-primary px-6 py-3 text-xs sm:text-sm">
+                  <span>Create Free Account</span>
+                  <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                </Link>
+                <a href="#modules" className="ss-btn-secondary px-5 py-3 text-xs sm:text-sm">
+                  <LayoutGrid aria-hidden="true" className="h-4 w-4 text-accent" />
+                  <span>View All Modules</span>
+                </a>
+                <Link
+                  href="/login"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-ink-secondary transition hover:text-accent"
+                >
+                  <Shield aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>Sign in to existing workspace</span>
+                </Link>
+              </div>
             </div>
-            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-              {payload?.checks.aiService?.message ??
-                "Private FastAPI inference service authenticated via X-Internal-Token."}
-            </p>
-            <dl className="mt-4 flex items-center justify-between border-t border-slate-200/80 pt-3 text-xs text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
-              <div>
-                <dt className="inline">Latency: </dt>
-                <dd className="inline font-mono text-slate-900 dark:text-slate-200">
-                  {payload?.checks.aiService?.latencyMs !== undefined
-                    ? `${payload.checks.aiService.latencyMs}ms`
-                    : "—"}
-                </dd>
-              </div>
-              <div>
-                <dt className="inline">Boundary: </dt>
-                <dd className="inline font-mono text-slate-900 dark:text-slate-200">
-                  Internal-Only
-                </dd>
-              </div>
-            </dl>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
-      {/* Bounded Context Modules */}
-      <section className="mt-10">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Bounded-Context Modules ({BOUNDED_CONTEXTS.length})
-          </h2>
-          <span className="text-xs text-slate-500">
-            Contract: <code className="font-mono">@repo/contracts</code>
-          </span>
-        </div>
-
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {BOUNDED_CONTEXTS.map((contextKey) => {
-            const meta = BOUNDED_CONTEXT_METADATA[contextKey];
-            const isRegistered = activeModules.has(contextKey);
-
-            return (
-              <div
-                key={contextKey}
-                className="flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/40 dark:shadow-none"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                      {meta.title}
-                    </h3>
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                        isRegistered
-                          ? "border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-300"
-                          : "border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
-                      }`}
-                    >
-                      {isRegistered ? "Registered" : "Standby"}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                    {meta.description}
-                  </p>
-                </div>
-
-                <div className="mt-4 flex items-center justify-between border-t border-slate-200/80 pt-3 dark:border-slate-800/70">
-                  <span className="font-mono text-[11px] text-sky-700 dark:text-sky-300">
-                    {meta.badge}
-                  </span>
-                  {meta.publicHref ? (
-                    <Link
-                      href={meta.publicHref}
-                      className="text-[11px] font-semibold text-amber-700 transition hover:text-amber-600 dark:text-amber-300 dark:hover:text-amber-200"
-                    >
-                      {meta.publicCta ?? "Explore →"}
-                    </Link>
-                  ) : (
-                    <span className="text-[11px] text-slate-500">Facade Export</span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Footer Metadata */}
-      <footer className="mt-12 flex flex-col justify-between gap-2 border-t border-slate-200 pt-6 text-xs text-slate-500 sm:flex-row dark:border-slate-800/80">
-        <span>
-          Checked at:{" "}
-          <code className="font-mono text-slate-700 dark:text-slate-400">
-            {payload?.timestamp ?? health.checkedAt}
-          </code>
-        </span>
-        <span>Zero direct client-to-AI or cross-schema foreign keys (AGENTS.md compliant)</span>
-      </footer>
-    </main>
+      <PublicFooter apiOnline={health.reachable && health.payload?.status === "ok"} />
+    </div>
   );
 }

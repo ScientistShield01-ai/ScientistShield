@@ -122,21 +122,21 @@ export function LevelBarsIcon({
 export function GloBrandMark({ onClick }: { onClick?: () => void }) {
   const content = (
     <span className="inline-flex items-center gap-2.5 select-none">
-      <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-stone-900 text-white transition-transform duration-200 group-hover:scale-105 dark:bg-white dark:text-stone-950">
+      <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-500/35 bg-emerald-500/15 text-emerald-700 transition-transform duration-200 group-hover:scale-105 dark:border-emerald-400/40 dark:bg-emerald-500/15 dark:text-emerald-300">
         <svg
           aria-hidden="true"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.8"
+          strokeWidth="1.9"
           className="h-4 w-4"
         >
           <circle cx="12" cy="12" r="7.5" />
           <path d="M7.5 14.5c2.2-2.8 6.8-2.8 9 0" strokeLinecap="round" />
         </svg>
       </span>
-      <span className="text-[19px] font-semibold tracking-[-0.03em] text-stone-900 dark:text-white">
-        glo<span className="font-normal text-stone-400 dark:text-stone-500">.studio</span>
+      <span className="font-display text-base font-bold tracking-tight text-ink-primary">
+        Fitness<span className="ml-1 font-semibold text-emerald-600 dark:text-emerald-400">Studio</span>
       </span>
     </span>
   );
@@ -191,40 +191,40 @@ export function EditorialYoutubePoster({
     setFailed(false);
   }, [src]);
 
+  const palette =
+    discipline === "CALISTHENICS"
+      ? "from-[#DCE5E2] via-[#CBD8D4] to-[#B7C8C3] dark:from-[#0C262B] dark:via-[#12353B] dark:to-[#07161D]"
+      : yogaSubModule === "MEDITATION" || yogaSubModule === "PRANAYAMA"
+        ? "from-[#E2E1EA] via-[#D4D2E0] to-[#C3C0D3] dark:from-[#121D36] dark:via-[#182647] dark:to-[#091224]"
+        : "from-[#DFF2EC] via-[#CBE8DF] to-[#B5DDD1] dark:from-[#0B282A] dark:via-[#103638] dark:to-[#071822]";
+
+  const fallbackLabel =
+    discipline === "CALISTHENICS"
+      ? "CALISTHENICS"
+      : yogaSubModule
+        ? `YOGA • ${yogaSubModule}`
+        : "YOGA";
+
   if (!src || failed) {
-    const palette =
-      discipline === "CALISTHENICS"
-        ? "from-[#DCE5E2] via-[#CBD8D4] to-[#B7C8C3] dark:from-[#192426] dark:via-[#1F2E30] dark:to-[#141D1F]"
-        : yogaSubModule === "MEDITATION" || yogaSubModule === "PRANAYAMA"
-          ? "from-[#E2E1EA] via-[#D4D2E0] to-[#C3C0D3] dark:from-[#1D1F2B] dark:via-[#242736] dark:to-[#171923]"
-          : "from-[#E8E2D7] via-[#DCD3C4] to-[#C9BEAC] dark:from-[#1E222B] dark:via-[#252A34] dark:to-[#181C24]";
-
-    const fallbackLabel =
-      discipline === "CALISTHENICS"
-        ? "CALISTHENICS"
-        : yogaSubModule
-          ? `YOGA • ${yogaSubModule}`
-          : "YOGA";
-
     return (
       <div
         role="img"
         aria-label={alt}
-        className={`flex h-full w-full flex-col items-center justify-center bg-gradient-to-br ${palette} p-6 text-stone-700 dark:text-stone-300 ${className}`}
+        className={`flex h-full w-full flex-col items-center justify-center bg-gradient-to-br ${palette} p-6 text-slate-700 dark:text-emerald-200/85 ${className}`}
       >
         <svg
           aria-hidden="true"
           viewBox="0 0 64 40"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.25"
-          className="h-10 w-16 opacity-55"
+          strokeWidth="1.35"
+          className="h-10 w-16 opacity-65"
         >
           <circle cx="32" cy="14" r="7" />
           <path d="M16 32c5-7 27-7 32 0" strokeLinecap="round" />
           <line x1="8" y1="35" x2="56" y2="35" strokeOpacity="0.4" />
         </svg>
-        <span className="mt-2 text-[10px] font-medium uppercase tracking-[0.2em] opacity-65">
+        <span className="mt-2 text-[10px] font-semibold uppercase tracking-[0.2em] opacity-75">
           {fallbackLabel}
         </span>
       </div>
@@ -232,14 +232,16 @@ export function EditorialYoutubePoster({
   }
 
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={src}
-      alt={alt}
-      loading="lazy"
-      onError={() => setFailed(true)}
-      className={`h-full w-full object-cover ${className}`}
-    />
+    <div className={`relative h-full w-full bg-gradient-to-br ${palette}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className={`h-full w-full object-cover ${className}`}
+      />
+    </div>
   );
 }
 
@@ -1427,11 +1429,11 @@ export function GloSearchHero({
   }, [filters, onChange]);
 
   const chipBase =
-    "inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-medium transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400";
+    "inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
   const chipIdle =
-    "border-stone-200/90 bg-white text-stone-700 shadow-sm hover:border-stone-300 hover:bg-stone-50 dark:border-stone-800 dark:bg-[#161B24] dark:text-stone-200 dark:hover:border-stone-700 dark:hover:bg-[#1D2430]";
+    "border-border-strong/75 bg-surface text-ink-secondary shadow-sm hover:border-emerald-500/45 hover:text-ink-primary dark:border-cyan-400/15 dark:bg-[#0B1D34] dark:text-slate-200 dark:hover:border-emerald-400/50";
   const chipActive =
-    "border-stone-900 bg-stone-900 text-white shadow-sm dark:border-white dark:bg-white dark:text-stone-950";
+    "border-emerald-500/50 bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-sm dark:border-emerald-400/60 dark:from-emerald-400 dark:to-teal-400 dark:text-[#03131A]";
 
   const asanaNode = hierarchySummary?.YOGA.subModules.ASANA ?? null;
 
@@ -1446,7 +1448,7 @@ export function GloSearchHero({
   return (
     <section
       aria-label="Search classes and guided programs"
-      className="border-b border-stone-200/75 bg-[#F3F1EC]/85 px-6 py-9 sm:py-10 dark:border-stone-800/80 dark:bg-[#10141C]"
+      className="rounded-3xl border border-border-subtle/80 bg-secondary/75 px-5 py-7 shadow-glass backdrop-blur-xl sm:px-7 sm:py-8 dark:border-emerald-400/15 dark:bg-[#08172B]/85"
     >
       <div className="mx-auto max-w-4xl">
         {/* Centered Pill Search Input */}
@@ -1459,7 +1461,7 @@ export function GloSearchHero({
             strokeWidth="1.9"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="pointer-events-none absolute left-5 h-5 w-5 text-stone-400 dark:text-stone-500"
+            className="pointer-events-none absolute left-5 h-5 w-5 text-emerald-600 dark:text-emerald-400"
           >
             <circle cx="11" cy="11" r="7.5" />
             <path d="m20 20-3.5-3.5" />
@@ -1472,7 +1474,7 @@ export function GloSearchHero({
             value={filters.searchQuery}
             onChange={(e) => onChange({ ...filters, searchQuery: e.target.value })}
             placeholder={searchPlaceholder}
-            className="h-[52px] w-full rounded-full border border-stone-200/95 bg-white py-3.5 pr-12 pl-12 text-[15px] text-stone-900 shadow-sm transition placeholder:text-stone-400 focus:border-stone-400 focus:shadow-md focus:outline-none dark:border-stone-800 dark:bg-[#171C26] dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-stone-600"
+            className="h-[50px] w-full rounded-full border border-border-strong/80 bg-surface py-3 pr-12 pl-12 text-sm text-ink-primary shadow-sm transition placeholder:text-ink-muted focus:border-emerald-500 focus:shadow-md focus:outline-none dark:border-cyan-400/20 dark:bg-[#0D2138] dark:text-slate-100"
           />
 
           {filters.searchQuery.length > 0 && (
@@ -1920,17 +1922,11 @@ export function GloClassCard({
   return (
     <article
       data-testid={`glo-class-card-${lesson.slug}`}
-      onClick={() => onOpenLesson(lesson.id)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          if ((e.target as HTMLElement).closest("[data-card-menu]")) return;
-          e.preventDefault();
-          onOpenLesson(lesson.id);
-        }
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("[data-card-menu]")) return;
+        onOpenLesson(lesson.id);
       }}
-      role="button"
-      tabIndex={0}
-      className="group relative -m-3 flex cursor-pointer flex-col rounded-2xl p-3 text-left transition-all duration-200 hover:bg-white hover:shadow-xl focus-within:bg-white focus-within:shadow-xl focus-visible:outline-none dark:hover:bg-[#161B26] dark:hover:shadow-2xl dark:hover:ring-1 dark:hover:ring-stone-800 dark:focus-within:bg-[#161B26] dark:focus-within:ring-1 dark:focus-within:ring-stone-800"
+      className="group relative flex cursor-pointer flex-col rounded-2xl border border-border-subtle/80 bg-surface/85 p-3.5 text-left shadow-glass backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-500/45 focus-within:border-emerald-500/45 dark:border-cyan-400/15 dark:bg-[#0D2035]/85 dark:hover:border-emerald-400/50"
     >
       {/* 16:9 Thumbnail Poster */}
       <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-stone-200/80 dark:bg-stone-800/80">
@@ -1973,8 +1969,17 @@ export function GloClassCard({
           >
             {hierarchyBreadcrumb}
           </p>
-          <h3 className="mt-0.5 truncate text-[15px] font-semibold leading-snug text-stone-900 dark:text-stone-100">
-            {lesson.titleEn}
+          <h3 className="mt-0.5 truncate text-[15px] font-semibold leading-snug text-ink-primary">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenLesson(lesson.id);
+              }}
+              className="truncate text-left focus-visible:underline focus-visible:outline-none"
+            >
+              {lesson.titleEn}
+            </button>
           </h3>
           <p className="mt-0.5 truncate text-xs text-stone-500 dark:text-stone-400">
             {lesson.practiceGroup}
@@ -2208,7 +2213,7 @@ export function GloProgramDrawer({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-xl flex-col overflow-y-auto bg-[#FAF8F5] shadow-2xl dark:bg-[#0F131B]"
+        className="flex h-full w-full max-w-xl flex-col overflow-y-auto border-l border-border-subtle bg-surface shadow-2xl dark:border-cyan-400/20 dark:bg-[#071426]"
       >
         {/* Cover Header */}
         <div className="relative aspect-[16/9] w-full shrink-0 overflow-hidden bg-stone-900">

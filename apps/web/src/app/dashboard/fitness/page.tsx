@@ -12,8 +12,8 @@ import {
   type FitnessPathSummary,
 } from "@repo/contracts";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdminContentStudio } from "@/components/fitness/admin-content-studio";
 import { AnatomyVisualizer } from "@/components/fitness/anatomy-visualizer";
 import {
@@ -22,7 +22,6 @@ import {
   filterGloLessons,
   filterGloPaths,
   formatGloLevel,
-  GloBrandMark,
   GloClassCard,
   type GloFilterState,
   GloProgramCard,
@@ -30,17 +29,17 @@ import {
   GloSearchHero,
   getFirstName,
   getTimeOfDayGreeting,
-  getUserInitials,
   hasActiveGloFilters,
   INITIAL_GLO_FILTER_STATE,
   LevelBarsIcon,
 } from "@/components/fitness/glo-studio-primitives";
 import { KindleSpeechifyReader } from "@/components/fitness/kindle-speechify-reader";
 import { YoutubeStudioPlayer } from "@/components/fitness/youtube-studio-player";
+import { AppShell } from "@/components/layout/app-shell";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Badge, GlassPanel, Skeleton } from "@/components/ui/primitives";
 import {
   AuthApiClientError,
-  logoutWithApi,
   resolveAuthenticatedSession,
 } from "@/lib/auth-api";
 import {
@@ -76,7 +75,23 @@ function masteryPillClasses(status: FitnessMasteryStatus): string {
 }
 
 export default function FitnessWorkspacePage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="mx-auto max-w-7xl space-y-6 px-6 py-10">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-80 w-full" />
+        </main>
+      }
+    >
+      <FitnessWorkspaceContent />
+    </Suspense>
+  );
+}
+
+function FitnessWorkspaceContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [profile, setProfile] = useState<CurrentUserProfile | null>(null);
   const [initializing, setInitializing] = useState(true);
@@ -102,10 +117,6 @@ export default function FitnessWorkspacePage() {
   const [readerLanguage, setReaderLanguage] = useState<FitnessLanguage>("en");
   const [theaterMode, setTheaterMode] = useState(false);
 
-  // Avatar dropdown state
-  const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
-  const avatarMenuRef = useRef<HTMLDivElement | null>(null);
-
   // Practice logger state inside Interactive Lesson Studio
   const [logMinutes, setLogMinutes] = useState<string>("15");
   const [journalNotes, setJournalNotes] = useState<string>("");
@@ -114,26 +125,7 @@ export default function FitnessWorkspacePage() {
     type: "success" | "error";
     text: string;
   } | null>(null);
-
-  useEffect(() => {
-    if (!avatarMenuOpen) return;
-    function handleOutside(e: MouseEvent) {
-      if (avatarMenuRef.current && !avatarMenuRef.current.contains(e.target as Node)) {
-        setAvatarMenuOpen(false);
-      }
-    }
-    function handleEscape(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setAvatarMenuOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [avatarMenuOpen]);
+  const appliedQueryRef = useRef<string>("");
 
   const isAdminOrOwner = useMemo(() => {
     if (!profile) return false;
@@ -294,11 +286,43 @@ export default function FitnessWorkspacePage() {
     }
   }
 
-  async function handleSignOut(): Promise<void> {
-    setAvatarMenuOpen(false);
-    await logoutWithApi();
-    router.replace("/login");
-  }
+  // Sync URL query parameters (?discipline=YOGA|CALISTHENICS, ?sub=MEDITATION|PRANAYAMA|..., ?tab=admin|today|practice|search, ?lesson=<slug>)
+  useEffect(() => {
+    const queryKey = searchParams.toString();
+    if (!queryKey || appliedQueryRef.current === queryKey) return;
+    appliedQueryRef.current = queryKey;
+
+    const tabParam = searchParams.get("tab");
+    if (tabParam === "today" || tabParam === "search" || tabParam === "practice" || tabParam === "admin") {
+      setActiveLesson(null);
+      setActiveTab(tabParam);
+    }
+
+    const discParam = searchParams.get("discipline");
+    const subParam = searchParams.get("sub");
+    if (discParam === "YOGA" || discParam === "CALISTHENICS") {
+      setActiveLesson(null);
+      setActiveTab("search");
+      setFilters((prev) => ({
+        ...prev,
+        discipline: discParam,
+        yoga:
+          discParam === "YOGA" &&
+          (subParam === "ASANA" ||
+            subParam === "PRANAYAMA" ||
+            subParam === "BANDHA" ||
+            subParam === "MUDRA" ||
+            subParam === "MEDITATION")
+            ? { ...prev.yoga, yogaSubModule: subParam, asanaStage: "ALL" }
+            : prev.yoga,
+      }));
+    }
+
+    const lessonParam = searchParams.get("lesson");
+    if (lessonParam && !initializing && profile) {
+      void openLessonStudio(lessonParam);
+    }
+  }, [initializing, openLessonStudio, profile, searchParams]);
 
   const filteredLessons = useMemo(
     () => filterGloLessons(allLessons, filters),
@@ -332,10 +356,13 @@ export default function FitnessWorkspacePage() {
 
   if (initializing) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#FAF8F5] px-6 text-stone-900 dark:bg-[#0C0F14] dark:text-stone-100">
-        <div className="flex items-center gap-3 text-sm text-stone-500 dark:text-stone-400">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-stone-900 dark:bg-white" />
-          <span>Loading studio…</span>
+      <main className="mx-auto max-w-7xl space-y-6 px-6 py-10">
+        <Skeleton className="h-20 w-full" />
+        <Skeleton className="h-44 w-full" />
+        <div className="grid gap-6 md:grid-cols-3">
+          <Skeleton className="h-56" />
+          <Skeleton className="h-56" />
+          <Skeleton className="h-56" />
         </div>
       </main>
     );
@@ -343,156 +370,99 @@ export default function FitnessWorkspacePage() {
 
   if (fatalError || !profile) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center bg-[#FAF8F5] px-6 text-stone-900 dark:bg-[#0C0F14] dark:text-stone-100">
-        <div className="rounded-2xl border border-stone-200 bg-white p-7 shadow-sm dark:border-stone-800 dark:bg-[#141923]">
-          <h1 className="text-lg font-semibold text-stone-900 dark:text-white">
+      <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-6">
+        <GlassPanel elevated>
+          <h1 className="font-display text-lg font-bold text-ink-primary">
             Unable to open Fitness Studio
           </h1>
-          <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
+          <p className="mt-2 text-xs text-ink-secondary">
             {fatalError ?? "Your session could not be verified."}
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => void initializeWorkspace()}
-              className="rounded-full bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 dark:bg-white dark:text-stone-950 dark:hover:bg-stone-200"
+              className="ss-btn-primary px-4 py-2 text-xs"
             >
               Try again
             </button>
-            <Link
-              href="/dashboard"
-              className="rounded-full border border-stone-300 px-4 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"
-            >
+            <Link href="/dashboard" className="ss-btn-secondary px-4 py-2 text-xs">
               Main Dashboard
             </Link>
-            <ThemeToggle />
+            <ThemeToggle compact />
           </div>
-        </div>
+        </GlassPanel>
       </main>
     );
   }
 
-  const userInitials = getUserInitials(profile.displayName);
   const firstName = getFirstName(profile.displayName);
 
   const navItems: Array<{ key: GloNavTab; label: string }> = [
     { key: "today", label: "Today" },
-    { key: "search", label: "Search" },
-    { key: "practice", label: "Practice" },
+    { key: "search", label: "Explore & Search" },
+    { key: "practice", label: "My Practice" },
     ...(isAdminOrOwner ? [{ key: "admin" as const, label: "Studio Admin" }] : []),
   ];
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-stone-900 dark:bg-[#0C0F14] dark:text-stone-100">
+    <AppShell
+      profile={profile}
+      onProfileRefreshed={setProfile}
+      breadcrumbs={[
+        { label: "Dashboard", href: "/dashboard" },
+        { label: "Fitness Studio" },
+      ]}
+    >
       {/* ================================================================== */}
-      {/* SINGLE-ROW SERENE GLO.COM TOP BAR (NO HEADER LANGUAGE TOGGLE)      */}
+      {/* FITNESS MODULE SUB-NAVIGATION HEADER                               */}
       {/* ================================================================== */}
-      <header className="sticky top-0 z-40 border-b border-stone-200/85 bg-white/95 backdrop-blur-md dark:border-stone-800/85 dark:bg-[#0C0F14]/95">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-6">
-          {/* Left: Minimalist Brand Mark + Underlined Tabs */}
-          <div className="flex h-full items-center gap-7 sm:gap-9">
-            <GloBrandMark
-              onClick={() => {
-                setActiveLesson(null);
-                setActiveTab("search");
-              }}
-            />
-
-            <nav aria-label="Studio navigation" className="flex h-full items-center gap-5 sm:gap-7">
-              {navItems.map((tab) => {
-                const isActive = !activeLesson && activeTab === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    data-testid={`glo-nav-${tab.key}`}
-                    onClick={() => {
-                      setActiveLesson(null);
-                      setActiveTab(tab.key);
-                    }}
-                    className={`relative inline-flex h-full items-center text-sm font-medium transition-colors focus-visible:outline-none ${
-                      isActive
-                        ? "text-stone-950 after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-stone-950 dark:text-white dark:after:bg-white"
-                        : "text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </nav>
+      <GlassPanel className="mb-6 flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center sm:px-6">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="fitness" dot>
+              Schema: fitness • Bilingual Audio &amp; Anatomy
+            </Badge>
+            <span className="font-mono text-xs text-ink-muted">
+              {overview?.metrics.masteredCount ?? 0}/{overview?.metrics.totalLessonsCount ?? allLessons.length} Mastered
+            </span>
           </div>
-
-          {/* Right: Only <ThemeToggle /> + Circular User Initials Avatar with Dropdown */}
-          <div className="flex items-center gap-3">
-            <ThemeToggle />
-
-            <div ref={avatarMenuRef} className="relative">
-              <button
-                type="button"
-                aria-label="Account menu"
-                aria-expanded={avatarMenuOpen}
-                data-testid="glo-user-avatar-btn"
-                onClick={() => setAvatarMenuOpen((prev) => !prev)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-stone-900 text-xs font-semibold tracking-wide text-white shadow-sm transition hover:bg-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:bg-stone-100 dark:text-stone-950 dark:hover:bg-white"
-              >
-                {userInitials}
-              </button>
-
-              {avatarMenuOpen && (
-                <div
-                  role="menu"
-                  data-testid="glo-user-dropdown"
-                  className="absolute right-0 top-11 z-50 w-56 rounded-2xl border border-stone-200 bg-white py-2 text-xs shadow-xl dark:border-stone-800 dark:bg-[#161B26]"
-                >
-                  <div className="border-b border-stone-100 px-4 py-2.5 dark:border-stone-800">
-                    <p className="truncate font-semibold text-stone-900 dark:text-white">
-                      {profile.displayName}
-                    </p>
-                    <p className="mt-0.5 truncate text-[11px] text-stone-500 dark:text-stone-400">
-                      {profile.email}
-                    </p>
-                  </div>
-
-                  <div className="py-1">
-                    <Link
-                      href="/dashboard"
-                      role="menuitem"
-                      onClick={() => setAvatarMenuOpen(false)}
-                      className="flex items-center px-4 py-2 text-stone-700 transition hover:bg-stone-100 hover:text-stone-950 dark:text-stone-200 dark:hover:bg-stone-800/80 dark:hover:text-white"
-                    >
-                      Main Dashboard
-                    </Link>
-                    <Link
-                      href="/fitness"
-                      role="menuitem"
-                      onClick={() => setAvatarMenuOpen(false)}
-                      className="flex items-center px-4 py-2 text-stone-700 transition hover:bg-stone-100 hover:text-stone-950 dark:text-stone-200 dark:hover:bg-stone-800/80 dark:hover:text-white"
-                    >
-                      Public Showcase
-                    </Link>
-                  </div>
-
-                  <div className="border-t border-stone-100 pt-1 dark:border-stone-800">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => void handleSignOut()}
-                      className="flex w-full items-center px-4 py-2 text-left font-medium text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30"
-                    >
-                      Sign Out
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+          <h1 className="mt-1.5 font-display text-xl font-extrabold tracking-tight text-ink-primary sm:text-2xl">
+            Fitness Studio — Yoga &amp; Calisthenics
+          </h1>
         </div>
-      </header>
+
+        <nav
+          aria-label="Studio navigation"
+          className="inline-flex flex-wrap items-center gap-1 rounded-full border border-border-subtle bg-surface-muted/90 p-1 dark:border-emerald-400/20 dark:bg-[#071426]"
+        >
+          {navItems.map((tab) => {
+            const isActive = !activeLesson && activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                data-testid={`glo-nav-${tab.key}`}
+                onClick={() => {
+                  setActiveLesson(null);
+                  setActiveTab(tab.key);
+                }}
+                className={`inline-flex min-h-[34px] items-center rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                  isActive
+                    ? "bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-sm dark:from-emerald-400 dark:to-teal-400 dark:text-[#03131A]"
+                    : "text-ink-secondary hover:text-ink-primary"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+      </GlassPanel>
 
       {/* Loading Overlay Bar when opening a class */}
       {loadingLesson && (
-        <div className="fixed inset-x-0 top-16 z-30 h-0.5 animate-pulse bg-stone-900 dark:bg-white" />
+        <div className="mb-4 h-1 w-full animate-pulse rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400" />
       )}
 
       {/* ================================================================== */}
@@ -1378,6 +1348,6 @@ export default function FitnessWorkspacePage() {
         onClose={() => setDrawerProgramId(null)}
         onOpenLesson={(lessonId) => void openLessonStudio(lessonId)}
       />
-    </div>
+    </AppShell>
   );
 }

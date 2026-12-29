@@ -1,5 +1,6 @@
 "use client";
 
+import { Monitor, Moon, Sun } from "lucide-react";
 import { type KeyboardEvent, useRef } from "react";
 import { type ThemePreference, useTheme } from "@/components/theme-provider";
 
@@ -12,68 +13,13 @@ const THEME_OPTIONS: ReadonlyArray<{
   { value: "system", label: "System" },
 ];
 
-function SunIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2" />
-      <path d="M12 20v2" />
-      <path d="m4.93 4.93 1.41 1.41" />
-      <path d="m17.66 17.66 1.41 1.41" />
-      <path d="M2 12h2" />
-      <path d="M20 12h2" />
-      <path d="m6.34 17.66-1.41 1.41" />
-      <path d="m19.07 4.93-1.41 1.41" />
-    </svg>
-  );
-}
-
-function MoonIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-    </svg>
-  );
-}
-
-function MonitorIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <rect width="20" height="14" x="2" y="3" rx="2" />
-      <line x1="8" x2="16" y1="21" y2="21" />
-      <line x1="12" x2="12" y1="17" y2="21" />
-    </svg>
-  );
-}
-
-export function ThemeToggle({ className = "" }: { className?: string }) {
+export function ThemeToggle({
+  className = "",
+  compact = false,
+}: {
+  className?: string;
+  compact?: boolean;
+}) {
   const { theme, systemTheme, setTheme, mounted } = useTheme();
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -131,7 +77,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       role="radiogroup"
       aria-label="Color theme"
       data-testid="theme-toggle"
-      className={`inline-flex items-center gap-0.5 rounded-full border border-slate-200/90 bg-slate-100/90 p-1 text-xs shadow-inner backdrop-blur dark:border-slate-700/80 dark:bg-slate-900/90 ${className}`}
+      className={`inline-flex items-center gap-0.5 rounded-full border border-border-subtle bg-surface-muted/90 p-1 text-xs shadow-inner backdrop-blur-md dark:border-cyan-400/20 dark:bg-[#071426]/90 ${className}`}
     >
       {THEME_OPTIONS.map((option, index) => {
         const isSelected = mounted && activeTheme === option.value;
@@ -166,52 +112,52 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
             data-testid={`theme-option-${option.value}`}
             onClick={() => setTheme(option.value)}
             onKeyDown={(e) => handleKeyDown(e, index)}
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+            className={`inline-flex min-h-[28px] items-center justify-center gap-1.5 rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              compact ? "px-2 py-1 text-[11px]" : "px-2.5 py-1 text-[11px]"
+            } font-semibold ${
               isSelected
-                ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-900/10 dark:bg-slate-800 dark:text-white dark:ring-white/15"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-900/10 dark:bg-gradient-to-r dark:from-cyan-400 dark:to-blue-500 dark:text-[#030B18] dark:shadow-[0_0_14px_rgba(0,217,255,0.4)] dark:ring-0"
+                : "text-ink-secondary hover:text-ink-primary"
             }`}
           >
             {option.value === "light" && (
-              <SunIcon
+              <Sun
+                aria-hidden="true"
                 className={`h-3.5 w-3.5 shrink-0 ${
-                  isSelected ? "text-amber-500" : "opacity-80"
+                  isSelected ? "text-amber-500 dark:text-[#030B18]" : "opacity-80"
                 }`}
               />
             )}
             {option.value === "dark" && (
-              <MoonIcon
+              <Moon
+                aria-hidden="true"
                 className={`h-3.5 w-3.5 shrink-0 ${
-                  isSelected ? "text-sky-500 dark:text-sky-300" : "opacity-80"
+                  isSelected ? "text-blue-600 dark:text-[#030B18]" : "opacity-80"
                 }`}
               />
             )}
             {option.value === "system" && (
-              <MonitorIcon
+              <Monitor
+                aria-hidden="true"
                 className={`h-3.5 w-3.5 shrink-0 ${
-                  isSelected ? "text-teal-600 dark:text-teal-300" : "opacity-80"
+                  isSelected ? "text-cyan-700 dark:text-[#030B18]" : "opacity-80"
                 }`}
               />
             )}
 
-            <span>{option.label}</span>
+            <span className={compact ? "sr-only xl:not-sr-only" : ""}>{option.label}</span>
 
-            {option.value === "system" && mounted && (
+            {!compact && option.value === "system" && mounted && (
               <span
                 aria-hidden="true"
                 data-testid="theme-system-resolved"
-                className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.2 font-mono text-[10px] font-medium ${
+                className={`hidden items-center gap-0.5 rounded-full px-1.5 py-0.2 font-mono text-[10px] font-medium sm:inline-flex ${
                   isSelected
-                    ? "bg-slate-100 text-slate-600 dark:bg-slate-900/90 dark:text-slate-300"
-                    : "bg-slate-200/70 text-slate-500 dark:bg-slate-800/80 dark:text-slate-400"
+                    ? "bg-slate-100 text-slate-700 dark:bg-[#030B18]/20 dark:text-[#030B18]"
+                    : "bg-slate-200/70 text-slate-600 dark:bg-slate-800/80 dark:text-slate-300"
                 }`}
               >
-                {systemTheme === "dark" ? (
-                  <MoonIcon className="h-2.5 w-2.5 text-sky-500 dark:text-sky-300" />
-                ) : (
-                  <SunIcon className="h-2.5 w-2.5 text-amber-500" />
-                )}
-                <span className="hidden sm:inline">{resolvedSystemLabel}</span>
+                <span>{resolvedSystemLabel}</span>
               </span>
             )}
           </button>

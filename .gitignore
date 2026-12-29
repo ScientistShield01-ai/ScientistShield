@@ -5,9 +5,12 @@ node_modules/
 # Build outputs
 dist/
 .next/
+.next-verify/
 out/
 .turbo/
 *.tsbuildinfo
+playwright-report/
+test-results/
 
 # Python
 __pycache__/
