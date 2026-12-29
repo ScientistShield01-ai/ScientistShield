@@ -65,12 +65,15 @@ function buildFilterQueryString(filters?: FitnessCatalogFilterQuery): string {
   }
   const params = new URLSearchParams();
   if (filters.discipline) params.set("discipline", filters.discipline);
+  if (filters.discipline !== "CALISTHENICS") {
+    if (filters.yogaSubModule) params.set("yogaSubModule", filters.yogaSubModule);
+    if (filters.chakra) params.set("chakra", filters.chakra);
+  }
   if (filters.style) params.set("style", filters.style);
   if (filters.difficulty) params.set("difficulty", filters.difficulty);
   if (filters.category) params.set("category", filters.category);
   if (filters.practiceGroup) params.set("practiceGroup", filters.practiceGroup);
   if (filters.stageNumber !== undefined) params.set("stageNumber", String(filters.stageNumber));
-  if (filters.chakra) params.set("chakra", filters.chakra);
   if (filters.supervisionLevel) params.set("supervisionLevel", filters.supervisionLevel);
   if (filters.pathId) params.set("pathId", filters.pathId);
   if (filters.search?.trim()) params.set("search", filters.search.trim());

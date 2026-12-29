@@ -12,12 +12,17 @@ import {
   FITNESS_STUDIO_TITLE,
   FitnessLanguageSchema,
   FitnessReaderSectionSchema,
+  normalizeFitnessHierarchy,
   type AdminDeleteFitnessEntityResponse,
   type CanonicalChakraKey,
   type CanonicalMuscleKey,
   type CanonicalOrganKey,
   type FitnessCatalogFilterQuery,
+  type FitnessDifficulty,
+  type FitnessDiscipline,
   type FitnessDisciplineCounts,
+  type FitnessHierarchyNodeStats,
+  type FitnessHierarchySummary,
   type FitnessLanguage,
   type FitnessLessonCard,
   type FitnessLessonDetail,
@@ -37,6 +42,7 @@ import {
   type ParsedAdminUpdateFitnessPathRequest,
   type ParsedUpsertFitnessLessonProgressRequest,
   type UpsertFitnessLessonProgressResponse,
+  type YogaSubModule,
 } from "@repo/contracts";
 import type {
   FitnessLesson,
@@ -73,6 +79,19 @@ type PathWithLessons = FitnessPath & {
   lessons: LessonWithRelations[];
 };
 
+type HierarchyLessonLike = {
+  id: string;
+  discipline: FitnessDiscipline;
+  yogaSubModule: YogaSubModule | null;
+  difficulty: FitnessDifficulty;
+};
+
+type HierarchyPathLike = {
+  discipline: FitnessDiscipline;
+  yogaSubModule: YogaSubModule | null;
+  difficulty: FitnessDifficulty;
+};
+
 const LESSON_RELATION_INCLUDE = {
   path: {
     select: {
@@ -95,7 +114,13 @@ const PREREQ_PATH_SELECT = {
 
 /**
  * Domain service for the `fitness` bounded context
- * ("Fitness Studio — Yoga, Calisthenics & Meditation").
+ * ("Fitness Studio — Yoga & Calisthenics").
+ *
+ * HIERARCHY:
+ *   Fitness (root bounded context: `fitness`)
+ *     ├── YOGA → YogaSubModule: ASANA (BEGINNER / INTERMEDIATE / ADVANCED),
+ *     │          PRANAYAMA, BANDHA, MUDRA, MEDITATION
+ *     └── CALISTHENICS → independent peer sub-module (`yogaSubModule` MUST be null)
  *
  * STRICT ARCHITECTURE BOUNDARIES (AGENTS.md Rules 1 & 2):
  * - Queries and mutates ONLY models in the `fitness` PostgreSQL schema
@@ -143,34 +168,67 @@ export class FitnessService {
       allGlobalLessons.map((lesson) => [lesson.slug, lesson]),
     );
     const disciplineCounts = this.computeDisciplineCounts(allGlobalLessons);
-
-    // Build rich interactive sample lessons across the 6-Stage APMB Curriculum + Calisthenics
-    const sampleCandidates: LessonWithRelations[] = [];
-    const stage1Foundation = allGlobalLessons.find(
-      (l) => l.path?.stageNumber === 1 && l.stepOrder === 1,
+    const hierarchySummary = this.computeHierarchySummary(
+      globalPaths,
+      allGlobalLessons,
+      new Map(),
     );
-    const sirshasana = allGlobalLessons.find(
+
+    // Build rich interactive sample lessons spanning every hierarchy branch & stage
+    const sampleCandidates: LessonWithRelations[] = [];
+    const asanaBeginner = allGlobalLessons.find(
       (l) =>
         l.discipline === "YOGA" &&
+        l.yogaSubModule === "ASANA" &&
+        l.difficulty === "BEGINNER" &&
+        l.stepOrder === 1,
+    );
+    const asanaIntermediateSirshasana = allGlobalLessons.find(
+      (l) =>
+        l.discipline === "YOGA" &&
+        l.yogaSubModule === "ASANA" &&
         (l.slug.includes("sirshasana") || l.slug.includes("shirshasana")),
     );
-    const kumbhaka = allGlobalLessons.find((l) => l.slug.includes("kumbhaka"));
-    const calisthenicsFeatured = allGlobalLessons.find(
-      (l) => l.discipline === "CALISTHENICS" && (l.stepOrder === 4 || l.stepOrder === 1),
+    const asanaAdvancedMayurasana = allGlobalLessons.find(
+      (l) =>
+        l.discipline === "YOGA" &&
+        l.yogaSubModule === "ASANA" &&
+        l.difficulty === "ADVANCED",
     );
-    const nadiShodhana = allGlobalLessons.find(
-      (l) => l.discipline === "MEDITATION" && l.stepOrder === 1,
+    const pranayamaNadiShodhana = allGlobalLessons.find(
+      (l) => l.yogaSubModule === "PRANAYAMA" && l.slug.includes("nadi-shodhana"),
+    );
+    const pranayamaKumbhaka = allGlobalLessons.find(
+      (l) => l.yogaSubModule === "PRANAYAMA" && l.slug.includes("kumbhaka"),
+    );
+    const bandhaMaha = allGlobalLessons.find(
+      (l) => l.yogaSubModule === "BANDHA" && l.slug.includes("maha-bandha"),
+    );
+    const mudraMaha = allGlobalLessons.find(
+      (l) => l.yogaSubModule === "MUDRA" && l.slug.includes("maha-mudra"),
+    );
+    const meditationDhyana = allGlobalLessons.find(
+      (l) =>
+        l.yogaSubModule === "MEDITATION" &&
+        l.supervisionLevel !== "IN_PERSON_GURU_ONLY",
     );
     const shatkarmaTheory = allGlobalLessons.find(
       (l) => l.supervisionLevel === "IN_PERSON_GURU_ONLY",
     );
+    const calisthenicsFeatured = allGlobalLessons.find(
+      (l) => l.discipline === "CALISTHENICS" && (l.stepOrder === 4 || l.stepOrder === 1),
+    );
 
     for (const candidate of [
-      stage1Foundation,
-      sirshasana,
-      kumbhaka,
+      asanaBeginner,
+      asanaIntermediateSirshasana,
+      asanaAdvancedMayurasana,
+      pranayamaNadiShodhana,
+      bandhaMaha,
+      pranayamaKumbhaka,
+      mudraMaha,
+      meditationDhyana,
       calisthenicsFeatured,
-      nadiShodhana,
       shatkarmaTheory,
     ]) {
       if (candidate && !sampleCandidates.some((item) => item.id === candidate.id)) {
@@ -211,6 +269,7 @@ export class FitnessService {
     return {
       studioTitle: FITNESS_STUDIO_TITLE,
       disciplineCounts,
+      hierarchySummary,
       paths: mappedPaths,
       featuredLesson: sampleLessons[0] ?? null,
       sampleLessons,
@@ -276,6 +335,11 @@ export class FitnessService {
       this.mapPathSummary(path, progressMap, true),
     );
     const disciplineCounts = this.computeDisciplineCounts(standaloneOrAllLessons);
+    const hierarchySummary = this.computeHierarchySummary(
+      paths,
+      standaloneOrAllLessons,
+      progressMap,
+    );
 
     let totalPracticeSessions = 0;
     let totalPracticeMinutes = 0;
@@ -343,6 +407,7 @@ export class FitnessService {
         currentStreakDays,
       },
       disciplineCounts,
+      hierarchySummary,
       continuePracticing: continueCandidates
         .slice(0, 4)
         .map((lesson) => this.mapLessonCard(lesson, progressMap, true)),
@@ -362,6 +427,7 @@ export class FitnessService {
       AND: [
         visibilityWhere,
         ...(query.discipline ? [{ discipline: query.discipline }] : []),
+        ...(query.yogaSubModule ? [{ yogaSubModule: query.yogaSubModule }] : []),
         ...(query.difficulty ? [{ difficulty: query.difficulty }] : []),
         ...(query.stageNumber !== undefined ? [{ stageNumber: query.stageNumber }] : []),
         ...(query.style
@@ -521,6 +587,7 @@ export class FitnessService {
       AND: [
         visibilityWhere,
         ...(query.discipline ? [{ discipline: query.discipline }] : []),
+        ...(query.yogaSubModule ? [{ yogaSubModule: query.yogaSubModule }] : []),
         ...(query.difficulty ? [{ difficulty: query.difficulty }] : []),
         ...(query.pathId ? [{ pathId: query.pathId }] : []),
         ...(query.stageNumber !== undefined
@@ -855,6 +922,8 @@ export class FitnessService {
     principal: AuthenticatedRequestUser,
     input: ParsedAdminCreateFitnessPathRequest,
   ): Promise<FitnessPathSummary> {
+    const hierarchy = this.assertHierarchyInvariant(input.discipline, input.yogaSubModule);
+
     await this.validatePathPrerequisiteReference(
       principal.tenantId,
       input.prerequisitePathId ?? null,
@@ -873,6 +942,7 @@ export class FitnessService {
         prerequisitePathId: input.prerequisitePathId ?? null,
         slug,
         discipline: input.discipline,
+        yogaSubModule: hierarchy,
         style: input.style,
         difficulty: input.difficulty,
         titleEn: input.titleEn,
@@ -906,6 +976,12 @@ export class FitnessService {
   ): Promise<FitnessPathSummary> {
     const existing = await this.assertMutableTenantPath(principal.tenantId, pathId);
 
+    const nextDiscipline = input.discipline ?? existing.discipline;
+    const nextYogaSubModule = this.assertHierarchyInvariant(
+      nextDiscipline,
+      input.yogaSubModule !== undefined ? input.yogaSubModule : existing.yogaSubModule,
+    );
+
     const nextPrereqPathId =
       input.prerequisitePathId !== undefined
         ? input.prerequisitePathId
@@ -930,6 +1006,21 @@ export class FitnessService {
           )
         : existing.slug;
 
+    const hierarchyChanged =
+      existing.discipline !== nextDiscipline || existing.yogaSubModule !== nextYogaSubModule;
+    if (hierarchyChanged) {
+      await this.db.fitnessLesson.updateMany({
+        where: {
+          tenantId: principal.tenantId,
+          pathId: existing.id,
+        },
+        data: {
+          discipline: nextDiscipline,
+          yogaSubModule: nextYogaSubModule,
+        },
+      });
+    }
+
     const updated = await this.db.fitnessPath.update({
       where: { id: existing.id },
       data: {
@@ -939,6 +1030,7 @@ export class FitnessService {
           ? { prerequisitePathId: input.prerequisitePathId }
           : {}),
         ...(input.discipline !== undefined ? { discipline: input.discipline } : {}),
+        yogaSubModule: nextYogaSubModule,
         ...(input.style !== undefined ? { style: input.style } : {}),
         ...(input.difficulty !== undefined ? { difficulty: input.difficulty } : {}),
         ...(input.titleEn !== undefined ? { titleEn: input.titleEn } : {}),
@@ -1001,10 +1093,18 @@ export class FitnessService {
     principal: AuthenticatedRequestUser,
     input: ParsedAdminCreateFitnessLessonRequest,
   ): Promise<FitnessLessonDetail> {
+    const hierarchy = this.assertHierarchyInvariant(input.discipline, input.yogaSubModule);
+
     await this.validateLessonReferences(
       principal.tenantId,
       input.pathId ?? null,
       input.primaryPrerequisiteId ?? null,
+    );
+    await this.assertLessonMatchesPathHierarchy(
+      principal.tenantId,
+      input.pathId ?? null,
+      input.discipline,
+      hierarchy,
     );
 
     const slug = await this.resolveUniqueLessonSlug(
@@ -1022,6 +1122,7 @@ export class FitnessService {
         stepOrder: input.stepOrder,
         slug,
         discipline: input.discipline,
+        yogaSubModule: hierarchy,
         style: input.style,
         category: input.category,
         practiceGroup: input.practiceGroup,
@@ -1081,6 +1182,18 @@ export class FitnessService {
       nextPrerequisiteId,
     );
 
+    const nextDiscipline = input.discipline ?? existing.discipline;
+    const nextYogaSubModule = this.assertHierarchyInvariant(
+      nextDiscipline,
+      input.yogaSubModule !== undefined ? input.yogaSubModule : existing.yogaSubModule,
+    );
+    await this.assertLessonMatchesPathHierarchy(
+      principal.tenantId,
+      nextPathId,
+      nextDiscipline,
+      nextYogaSubModule,
+    );
+
     const slug =
       input.slug !== undefined
         ? await this.resolveUniqueLessonSlug(
@@ -1104,6 +1217,7 @@ export class FitnessService {
           : {}),
         ...(input.stepOrder !== undefined ? { stepOrder: input.stepOrder } : {}),
         ...(input.discipline !== undefined ? { discipline: input.discipline } : {}),
+        yogaSubModule: nextYogaSubModule,
         ...(input.style !== undefined ? { style: input.style } : {}),
         ...(input.category !== undefined ? { category: input.category } : {}),
         ...(input.practiceGroup !== undefined
@@ -1392,12 +1506,147 @@ export class FitnessService {
     const counts: FitnessDisciplineCounts = {
       YOGA: 0,
       CALISTHENICS: 0,
-      MEDITATION: 0,
     };
     for (const lesson of lessons) {
       counts[lesson.discipline] += 1;
     }
     return counts;
+  }
+
+  /**
+   * Enforces the hierarchy invariant on the fully merged (persisted + incoming) state:
+   * - YOGA          → yogaSubModule REQUIRED
+   * - CALISTHENICS  → yogaSubModule normalized to NULL
+   */
+  private assertHierarchyInvariant(
+    discipline: FitnessDiscipline,
+    yogaSubModule: YogaSubModule | null | undefined,
+  ): YogaSubModule | null {
+    const result = normalizeFitnessHierarchy(discipline, yogaSubModule);
+    if (!result.ok) {
+      throw new BadRequestException({
+        code: "INVALID_FITNESS_HIERARCHY",
+        message: result.reason,
+        details: { discipline, yogaSubModule: yogaSubModule ?? null },
+      });
+    }
+    return result.yogaSubModule;
+  }
+
+  /** A lesson attached to a program must live in the same discipline / Yoga branch as that program. */
+  private async assertLessonMatchesPathHierarchy(
+    tenantId: string,
+    pathId: string | null,
+    discipline: FitnessDiscipline,
+    yogaSubModule: YogaSubModule | null,
+  ): Promise<void> {
+    if (!pathId) {
+      return;
+    }
+    const path = await this.db.fitnessPath.findFirst({
+      where: { id: pathId, OR: [{ tenantId: null }, { tenantId }] },
+      select: { discipline: true, yogaSubModule: true, titleEn: true },
+    });
+    if (!path) {
+      return;
+    }
+    if (path.discipline !== discipline || path.yogaSubModule !== yogaSubModule) {
+      throw new BadRequestException({
+        code: "LESSON_PATH_HIERARCHY_MISMATCH",
+        message: `Lesson hierarchy (${discipline}${yogaSubModule ? ` → ${yogaSubModule}` : ""}) must match its program "${path.titleEn}" (${path.discipline}${path.yogaSubModule ? ` → ${path.yogaSubModule}` : ""}).`,
+        details: {
+          lessonDiscipline: discipline,
+          lessonYogaSubModule: yogaSubModule,
+          pathDiscipline: path.discipline,
+          pathYogaSubModule: path.yogaSubModule,
+        },
+      });
+    }
+  }
+
+  /**
+   * Builds the Fitness → {YOGA → {ASANA → stages, PRANAYAMA, BANDHA, MUDRA, MEDITATION}, CALISTHENICS}
+   * hierarchy summary with lesson/path counts and (optionally) user mastery progress.
+   */
+  private computeHierarchySummary(
+    paths: readonly HierarchyPathLike[],
+    lessons: readonly HierarchyLessonLike[],
+    progressMap: Map<string, FitnessLessonProgress>,
+  ): FitnessHierarchySummary {
+    const build = (
+      pathFilter: (p: HierarchyPathLike) => boolean,
+      lessonFilter: (l: HierarchyLessonLike) => boolean,
+    ): FitnessHierarchyNodeStats => {
+      const scopedLessons = lessons.filter(lessonFilter);
+      let masteredCount = 0;
+      let inProgressCount = 0;
+      for (const lesson of scopedLessons) {
+        const status = progressMap.get(lesson.id)?.status;
+        if (status === "MASTERED") {
+          masteredCount += 1;
+        } else if (status === "IN_PROGRESS") {
+          inProgressCount += 1;
+        }
+      }
+      const lessonCount = scopedLessons.length;
+      return {
+        pathCount: paths.filter(pathFilter).length,
+        lessonCount,
+        masteredCount,
+        inProgressCount,
+        completionPercent:
+          lessonCount > 0 ? Math.round((masteredCount / lessonCount) * 100) : 0,
+      };
+    };
+
+    const stagesFor = (
+      matches: (item: { discipline: FitnessDiscipline; yogaSubModule: YogaSubModule | null }) => boolean,
+    ) => ({
+      BEGINNER: build(
+        (p) => matches(p) && p.difficulty === "BEGINNER",
+        (l) => matches(l) && l.difficulty === "BEGINNER",
+      ),
+      INTERMEDIATE: build(
+        (p) => matches(p) && p.difficulty === "INTERMEDIATE",
+        (l) => matches(l) && l.difficulty === "INTERMEDIATE",
+      ),
+      ADVANCED: build(
+        (p) => matches(p) && p.difficulty === "ADVANCED",
+        (l) => matches(l) && l.difficulty === "ADVANCED",
+      ),
+    });
+
+    const isYoga = (item: { discipline: FitnessDiscipline }) => item.discipline === "YOGA";
+    const isBranch =
+      (branch: YogaSubModule) =>
+      (item: { discipline: FitnessDiscipline; yogaSubModule: YogaSubModule | null }) =>
+        item.discipline === "YOGA" && item.yogaSubModule === branch;
+    const isCalisthenics = (item: { discipline: FitnessDiscipline }) =>
+      item.discipline === "CALISTHENICS";
+
+    return {
+      totals: build(
+        () => true,
+        () => true,
+      ),
+      YOGA: {
+        ...build(isYoga, isYoga),
+        subModules: {
+          ASANA: {
+            ...build(isBranch("ASANA"), isBranch("ASANA")),
+            stages: stagesFor(isBranch("ASANA")),
+          },
+          PRANAYAMA: build(isBranch("PRANAYAMA"), isBranch("PRANAYAMA")),
+          BANDHA: build(isBranch("BANDHA"), isBranch("BANDHA")),
+          MUDRA: build(isBranch("MUDRA"), isBranch("MUDRA")),
+          MEDITATION: build(isBranch("MEDITATION"), isBranch("MEDITATION")),
+        },
+      },
+      CALISTHENICS: {
+        ...build(isCalisthenics, isCalisthenics),
+        stages: stagesFor(isCalisthenics),
+      },
+    };
   }
 
   private computePracticeStreakDays(progressRows: readonly FitnessLessonProgress[]): number {
@@ -1478,6 +1727,7 @@ export class FitnessService {
       prerequisitePathTitleHi: path.prerequisitePath?.titleHi ?? null,
       slug: path.slug,
       discipline: path.discipline,
+      yogaSubModule: path.discipline === "CALISTHENICS" ? null : path.yogaSubModule,
       style: path.style,
       difficulty: path.difficulty,
       titleEn: path.titleEn,
@@ -1509,6 +1759,7 @@ export class FitnessService {
       slug: lesson.slug,
       stepOrder: lesson.stepOrder,
       discipline: lesson.discipline,
+      yogaSubModule: lesson.discipline === "CALISTHENICS" ? null : lesson.yogaSubModule,
       style: lesson.style,
       category: lesson.category,
       practiceGroup: lesson.practiceGroup,
@@ -1533,6 +1784,7 @@ export class FitnessService {
       stepOrder: lesson.stepOrder,
       stageNumber: lesson.path?.stageNumber ?? null,
       discipline: lesson.discipline,
+      yogaSubModule: lesson.discipline === "CALISTHENICS" ? null : lesson.yogaSubModule,
       style: lesson.style,
       category: lesson.category,
       practiceGroup: lesson.practiceGroup,
@@ -1577,6 +1829,7 @@ export class FitnessService {
       stepOrder: lesson.stepOrder,
       slug: lesson.slug,
       discipline: lesson.discipline,
+      yogaSubModule: lesson.discipline === "CALISTHENICS" ? null : lesson.yogaSubModule,
       style: lesson.style,
       category: lesson.category,
       practiceGroup: lesson.practiceGroup,

@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type {
+  FitnessHierarchySummary,
   FitnessOverviewResponse,
   FitnessPathSummary,
   FitnessPublicShowcaseResponse,
@@ -31,5 +32,11 @@ export class FitnessFacade {
   async getGlobalCurriculumStages(): Promise<FitnessPathSummary[]> {
     const showcase = await this.fitnessService.getPublicShowcase();
     return showcase.paths;
+  }
+
+  /** Global catalog hierarchy: YOGA → {ASANA → stages, PRANAYAMA, BANDHA, MUDRA, MEDITATION}, CALISTHENICS. */
+  async getGlobalHierarchySummary(): Promise<FitnessHierarchySummary> {
+    const showcase = await this.fitnessService.getPublicShowcase();
+    return showcase.hierarchySummary;
   }
 }

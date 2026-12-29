@@ -13,7 +13,7 @@ export interface HealthFetchResult {
 }
 
 export function getApiBaseUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+  const raw = process.env.NEXT_PUBLIC_API_URL ?? "http://192.168.240.1:3000";
   return raw.replace(/\/+$/, "");
 }
 

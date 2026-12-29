@@ -6,13 +6,20 @@ import {
   CANONICAL_MUSCLE_CATALOG,
   CANONICAL_MUSCLE_KEYS,
   FITNESS_DIFFICULTIES,
+  FITNESS_DIFFICULTY_LABELS,
+  YOGA_SUB_MODULES,
+  YOGA_SUBMODULE_CATALOG,
+  formatFitnessHierarchyBreadcrumb,
   type CanonicalChakraKey,
   type CanonicalMuscleKey,
   type FitnessDifficulty,
   type FitnessDiscipline,
+  type FitnessHierarchyNodeStats,
+  type FitnessHierarchySummary,
   type FitnessLessonCard,
   type FitnessMasteryStatus,
   type FitnessPathSummary,
+  type YogaSubModule,
 } from "@repo/contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -157,12 +164,14 @@ export function EditorialYoutubePoster({
   youtubeVideoId,
   coverImageUrl,
   discipline,
+  yogaSubModule,
   alt,
   className = "",
 }: {
   youtubeVideoId?: string | null;
   coverImageUrl?: string | null;
   discipline: FitnessDiscipline;
+  yogaSubModule?: YogaSubModule | null;
   alt: string;
   className?: string;
 }) {
@@ -184,11 +193,18 @@ export function EditorialYoutubePoster({
 
   if (!src || failed) {
     const palette =
-      discipline === "YOGA"
-        ? "from-[#E8E2D7] via-[#DCD3C4] to-[#C9BEAC] dark:from-[#1E222B] dark:via-[#252A34] dark:to-[#181C24]"
-        : discipline === "CALISTHENICS"
-          ? "from-[#DCE5E2] via-[#CBD8D4] to-[#B7C8C3] dark:from-[#192426] dark:via-[#1F2E30] dark:to-[#141D1F]"
-          : "from-[#E2E1EA] via-[#D4D2E0] to-[#C3C0D3] dark:from-[#1D1F2B] dark:via-[#242736] dark:to-[#171923]";
+      discipline === "CALISTHENICS"
+        ? "from-[#DCE5E2] via-[#CBD8D4] to-[#B7C8C3] dark:from-[#192426] dark:via-[#1F2E30] dark:to-[#141D1F]"
+        : yogaSubModule === "MEDITATION" || yogaSubModule === "PRANAYAMA"
+          ? "from-[#E2E1EA] via-[#D4D2E0] to-[#C3C0D3] dark:from-[#1D1F2B] dark:via-[#242736] dark:to-[#171923]"
+          : "from-[#E8E2D7] via-[#DCD3C4] to-[#C9BEAC] dark:from-[#1E222B] dark:via-[#252A34] dark:to-[#181C24]";
+
+    const fallbackLabel =
+      discipline === "CALISTHENICS"
+        ? "CALISTHENICS"
+        : yogaSubModule
+          ? `YOGA • ${yogaSubModule}`
+          : "YOGA";
 
     return (
       <div
@@ -209,7 +225,7 @@ export function EditorialYoutubePoster({
           <line x1="8" y1="35" x2="56" y2="35" strokeOpacity="0.4" />
         </svg>
         <span className="mt-2 text-[10px] font-medium uppercase tracking-[0.2em] opacity-65">
-          {discipline}
+          {fallbackLabel}
         </span>
       </div>
     );
@@ -228,90 +244,350 @@ export function EditorialYoutubePoster({
 }
 
 // ============================================================================
-// 3. Glo.com Centered Search Bar & Horizontal Pill Filter Row
+// 3. Glo.com Progressive 3-Row Drill-Down Search & Module-Scoped Filter Hero
 // ============================================================================
 
-export type GloPracticeCluster =
+export interface YogaFilterState {
+  yogaSubModule: YogaSubModule | "ALL";
+  asanaStage: FitnessDifficulty | "ALL";
+  difficulty: FitnessDifficulty | "ALL";
+  style: string;
+  category: string;
+  chakra: CanonicalChakraKey | "ALL";
+  muscle: CanonicalMuscleKey | "ALL";
+}
+
+export type CalisthenicsPrerequisiteFilter =
   | "ALL"
-  | "PAWANMUKTASANA"
-  | "PRANAYAMA"
-  | "BANDHA_MUDRA"
-  | "INVERSIONS";
+  | "ENTRY_FOUNDATION"
+  | "PROGRESSIVE_STEP"
+  | "UNLOCKED";
+
+export interface CalisthenicsFilterState {
+  difficulty: FitnessDifficulty | "ALL";
+  category: string;
+  style: string;
+  muscle: CanonicalMuscleKey | "ALL";
+  prerequisite: CalisthenicsPrerequisiteFilter;
+}
 
 export interface GloFilterState {
   searchQuery: string;
   discipline: FitnessDiscipline | "ALL";
-  stageNumber: number | "ALL";
-  practiceCluster: GloPracticeCluster;
-  style: string;
-  difficulty: FitnessDifficulty | "ALL";
-  category: string;
-  muscle: CanonicalMuscleKey | "ALL";
-  chakra: CanonicalChakraKey | "ALL";
+  yoga: YogaFilterState;
+  calisthenics: CalisthenicsFilterState;
 }
+
+export const INITIAL_YOGA_FILTER_STATE: YogaFilterState = {
+  yogaSubModule: "ALL",
+  asanaStage: "ALL",
+  difficulty: "ALL",
+  style: "ALL",
+  category: "ALL",
+  chakra: "ALL",
+  muscle: "ALL",
+};
+
+export const INITIAL_CALISTHENICS_FILTER_STATE: CalisthenicsFilterState = {
+  difficulty: "ALL",
+  category: "ALL",
+  style: "ALL",
+  muscle: "ALL",
+  prerequisite: "ALL",
+};
 
 export const INITIAL_GLO_FILTER_STATE: GloFilterState = {
   searchQuery: "",
   discipline: "ALL",
-  stageNumber: "ALL",
-  practiceCluster: "ALL",
-  style: "ALL",
-  difficulty: "ALL",
-  category: "ALL",
-  muscle: "ALL",
-  chakra: "ALL",
+  yoga: INITIAL_YOGA_FILTER_STATE,
+  calisthenics: INITIAL_CALISTHENICS_FILTER_STATE,
 };
 
-export function hasActiveGloFilters(filters: GloFilterState): boolean {
-  return (
-    filters.searchQuery.trim().length > 0 ||
-    filters.discipline !== "ALL" ||
-    filters.stageNumber !== "ALL" ||
-    filters.practiceCluster !== "ALL" ||
-    filters.style !== "ALL" ||
-    filters.difficulty !== "ALL" ||
-    filters.category !== "ALL" ||
-    filters.muscle !== "ALL" ||
-    filters.chakra !== "ALL"
-  );
+const YOGA_CHAKRA_FILTER_LABELS: Record<CanonicalChakraKey, string> = {
+  mooladhara: "Muladhara",
+  swadhisthana: "Swadhisthana",
+  manipura: "Manipura",
+  anahata: "Anahata",
+  vishuddhi: "Vishuddhi",
+  ajna: "Ajna",
+  sahasrara: "Sahasrara",
+  ida_nadi: "Ida Nadi",
+  pingala_nadi: "Pingala Nadi",
+  sushumna_nadi: "Sushumna Nadi",
+};
+
+const YOGA_MUSCLE_FILTER_LABELS: Record<CanonicalMuscleKey, string> = {
+  core: "Deep Core & Udara",
+  shoulders: "Shoulders & Girdle",
+  upper_back: "Thoracic Spine & Upper Back",
+  lower_back: "Lumbar Spine & Erectors",
+  arms: "Arms & Triceps",
+  forearms_wrists: "Forearms & Wrist Tripod",
+  chest: "Chest & Ribcage",
+  hamstrings: "Hamstrings & Posterior Chain",
+  glutes: "Glutes & Pelvis",
+  quads: "Quadriceps",
+  calves: "Calves & Ankles",
+  hip_flexors: "Iliopsoas & Hip Flexors",
+  neck_traps: "Cervical Alignment & Traps",
+};
+
+const CALISTHENICS_MUSCLE_ORDER: readonly CanonicalMuscleKey[] = [
+  "shoulders",
+  "upper_back",
+  "arms",
+  "forearms_wrists",
+  "core",
+  "chest",
+  "neck_traps",
+  "glutes",
+  "hip_flexors",
+  "hamstrings",
+  "quads",
+  "calves",
+  "lower_back",
+];
+
+const CALISTHENICS_MUSCLE_FILTER_LABELS: Record<CanonicalMuscleKey, string> = {
+  shoulders: "Deltoids & Scapular Serratus",
+  upper_back: "Latissimus Dorsi & Rhomboids",
+  arms: "Triceps & Elbow Lockout",
+  forearms_wrists: "Forearm Flexors & Wrists",
+  core: "Core & Hollow Compression",
+  chest: "Pectoralis Major",
+  neck_traps: "Scapular Traps & Cervical",
+  glutes: "Gluteal Complex",
+  hip_flexors: "Iliopsoas & Hip Flexors",
+  hamstrings: "Hamstrings & Pike Line",
+  quads: "Quadriceps",
+  calves: "Calves & Ankles",
+  lower_back: "Lumbar Stabilizers",
+};
+
+const CALISTHENICS_PREREQUISITE_LABELS: Record<
+  Exclude<CalisthenicsPrerequisiteFilter, "ALL">,
+  string
+> = {
+  ENTRY_FOUNDATION: "Entry foundation (no prereq)",
+  PROGRESSIVE_STEP: "Builds on prerequisite",
+  UNLOCKED: "Unlocked & ready",
+};
+
+export interface ScopedFilterCatalog {
+  yoga: {
+    styles: string[];
+    categories: string[];
+    muscles: CanonicalMuscleKey[];
+  };
+  calisthenics: {
+    styles: string[];
+    categories: string[];
+    muscles: CanonicalMuscleKey[];
+  };
 }
 
-export function countPopoverFilters(filters: GloFilterState): number {
+export function deriveScopedFilterCatalog(
+  lessons: readonly FitnessLessonCard[],
+): ScopedFilterCatalog {
+  const yogaStyles = new Set<string>();
+  const yogaCategories = new Set<string>();
+  const yogaMuscles = new Set<CanonicalMuscleKey>();
+
+  const caliStyles = new Set<string>();
+  const caliCategories = new Set<string>();
+  const caliMuscles = new Set<CanonicalMuscleKey>();
+
+  let yogaLessonCount = 0;
+  let caliLessonCount = 0;
+
+  for (const lesson of lessons) {
+    if (lesson.discipline === "YOGA") {
+      yogaLessonCount += 1;
+      yogaStyles.add(lesson.style);
+      yogaCategories.add(lesson.category);
+      for (const m of lesson.targetMusclesPrimary) yogaMuscles.add(m);
+      for (const m of lesson.targetMusclesSecondary) yogaMuscles.add(m);
+    } else if (lesson.discipline === "CALISTHENICS" && lesson.yogaSubModule === null) {
+      caliLessonCount += 1;
+      caliStyles.add(lesson.style);
+      caliCategories.add(lesson.category);
+      for (const m of lesson.targetMusclesPrimary) caliMuscles.add(m);
+      for (const m of lesson.targetMusclesSecondary) caliMuscles.add(m);
+    }
+  }
+
+  return {
+    yoga: {
+      styles: Array.from(yogaStyles).sort(),
+      categories: Array.from(yogaCategories).sort(),
+      muscles:
+        yogaLessonCount > 0
+          ? CANONICAL_MUSCLE_KEYS.filter((k) => yogaMuscles.has(k))
+          : [...CANONICAL_MUSCLE_KEYS],
+    },
+    calisthenics: {
+      styles: Array.from(caliStyles).sort(),
+      categories: Array.from(caliCategories).sort(),
+      muscles:
+        caliLessonCount > 0
+          ? CALISTHENICS_MUSCLE_ORDER.filter((k) => caliMuscles.has(k))
+          : [...CALISTHENICS_MUSCLE_ORDER],
+    },
+  };
+}
+
+export function countYogaFilters(yoga: YogaFilterState): number {
   let count = 0;
-  if (filters.difficulty !== "ALL") count += 1;
-  if (filters.style !== "ALL") count += 1;
-  if (filters.category !== "ALL") count += 1;
-  if (filters.muscle !== "ALL") count += 1;
-  if (filters.chakra !== "ALL") count += 1;
+  if (yoga.yogaSubModule !== "ALL") count += 1;
+  if (
+    yoga.difficulty !== "ALL" ||
+    (yoga.yogaSubModule === "ASANA" && yoga.asanaStage !== "ALL")
+  ) {
+    count += 1;
+  }
+  if (yoga.style !== "ALL") count += 1;
+  if (yoga.category !== "ALL") count += 1;
+  if (yoga.chakra !== "ALL") count += 1;
+  if (yoga.muscle !== "ALL") count += 1;
   return count;
 }
 
-function matchesPracticeCluster(
-  lesson: Pick<FitnessLessonCard, "practiceGroup" | "style" | "category" | "titleEn">,
-  cluster: GloPracticeCluster,
-): boolean {
-  if (cluster === "ALL") return true;
-  const hay = `${lesson.practiceGroup} ${lesson.style} ${lesson.category} ${lesson.titleEn}`.toLowerCase();
+export function countCalisthenicsFilters(calisthenics: CalisthenicsFilterState): number {
+  let count = 0;
+  if (calisthenics.difficulty !== "ALL") count += 1;
+  if (calisthenics.category !== "ALL") count += 1;
+  if (calisthenics.style !== "ALL") count += 1;
+  if (calisthenics.muscle !== "ALL") count += 1;
+  if (calisthenics.prerequisite !== "ALL") count += 1;
+  return count;
+}
 
-  switch (cluster) {
-    case "PAWANMUKTASANA":
-      return hay.includes("pawanmuktasana") || hay.includes("shakti bandha");
-    case "PRANAYAMA":
-      return (
-        hay.includes("pranayama") ||
-        hay.includes("breath") ||
-        hay.includes("kumbhaka")
-      );
-    case "BANDHA_MUDRA":
-      return hay.includes("bandha") || hay.includes("mudra");
-    case "INVERSIONS":
-      return (
-        hay.includes("inversion") ||
-        hay.includes("inverted") ||
-        hay.includes("sirshasana") ||
-        hay.includes("sarvangasana") ||
-        hay.includes("handstand")
-      );
+/**
+ * Counts active filter dimensions strictly for the currently selected submodule.
+ * Always returns 0 on `All Fitness` (`discipline === "ALL"`).
+ */
+export function countPopoverFilters(filters: GloFilterState): number {
+  if (filters.discipline === "YOGA") {
+    return countYogaFilters(filters.yoga);
+  }
+  if (filters.discipline === "CALISTHENICS") {
+    return countCalisthenicsFilters(filters.calisthenics);
+  }
+  return 0;
+}
+
+/**
+ * True only when the search query or the currently active module's filters are non-default.
+ * Inactive module filter state never leaks into active checks.
+ */
+export function hasActiveGloFilters(filters: GloFilterState): boolean {
+  if (filters.searchQuery.trim().length > 0) {
+    return true;
+  }
+  return countPopoverFilters(filters) > 0;
+}
+
+/**
+ * Resets only the active module's filter state (preserving `discipline`, `searchQuery`,
+ * and the inactive module's isolated filter slice).
+ */
+export function clearActiveModuleFilters(filters: GloFilterState): GloFilterState {
+  if (filters.discipline === "YOGA") {
+    return {
+      ...filters,
+      yoga: { ...INITIAL_YOGA_FILTER_STATE },
+    };
+  }
+  if (filters.discipline === "CALISTHENICS") {
+    return {
+      ...filters,
+      calisthenics: { ...INITIAL_CALISTHENICS_FILTER_STATE },
+    };
+  }
+  return filters;
+}
+
+/**
+ * Clears `searchQuery` and resets only the currently active module's filter slice,
+ * preserving the active `discipline` selection and the other module's isolated state.
+ */
+export function clearActiveGloFilters(filters: GloFilterState): GloFilterState {
+  return {
+    ...clearActiveModuleFilters(filters),
+    searchQuery: "",
+  };
+}
+
+export function describeActiveHierarchyTitle(filters: GloFilterState): {
+  programsHeading: string;
+  programsSubheading: string;
+  classesHeading: string;
+} {
+  if (filters.discipline === "CALISTHENICS") {
+    return {
+      programsHeading: "Calisthenics Skill Programs",
+      programsSubheading:
+        "Independent peer bodyweight skill tree from scapular protraction and hollow body bracing to freestanding handstand.",
+      classesHeading: "Calisthenics Skill Classes",
+    };
+  }
+
+  if (filters.discipline === "YOGA") {
+    const { yogaSubModule, asanaStage } = filters.yoga;
+    if (yogaSubModule === "ASANA") {
+      if (asanaStage !== "ALL") {
+        const stageLabel = FITNESS_DIFFICULTY_LABELS[asanaStage].en;
+        return {
+          programsHeading: `Yoga • Asana • ${stageLabel} Stage`,
+          programsSubheading: YOGA_SUBMODULE_CATALOG.ASANA.descriptionEn,
+          classesHeading: `Yoga • Asana • ${stageLabel} Classes`,
+        };
+      }
+      return {
+        programsHeading: "Yoga • Asana Stage Programs (Beginner, Intermediate & Advanced)",
+        programsSubheading: YOGA_SUBMODULE_CATALOG.ASANA.descriptionEn,
+        classesHeading: "Yoga • Asana Classes",
+      };
+    }
+
+    if (yogaSubModule !== "ALL") {
+      const subMeta = YOGA_SUBMODULE_CATALOG[yogaSubModule];
+      return {
+        programsHeading: `Yoga • ${subMeta.titleEn} Program`,
+        programsSubheading: subMeta.descriptionEn,
+        classesHeading: `Yoga • ${subMeta.titleEn} Classes`,
+      };
+    }
+
+    return {
+      programsHeading: "Yoga Programs (Asana, Pranayama, Bandha, Mudra & Meditation)",
+      programsSubheading:
+        "Classical Hatha & Tantric Yoga organized across 5 dedicated sub-modules with cross-branch Bandha safety prerequisites.",
+      classesHeading: "All Yoga Classes",
+    };
+  }
+
+  return {
+    programsHeading: "Yoga & Calisthenics Guided Programs",
+    programsSubheading:
+      "Hierarchical Yoga branches (Asana stages, Pranayama, Bandha, Mudra & Meditation) alongside the independent Calisthenics Skill Tree.",
+    classesHeading: filters.searchQuery.trim().length > 0 ? "Filtered Classes" : "All Studio Classes",
+  };
+}
+
+function matchesCalisthenicsPrerequisite(
+  lesson: Pick<FitnessLessonCard, "primaryPrerequisiteId" | "isPrerequisiteLocked">,
+  prerequisite: CalisthenicsPrerequisiteFilter,
+): boolean {
+  switch (prerequisite) {
+    case "ALL":
+      return true;
+    case "ENTRY_FOUNDATION":
+      return lesson.primaryPrerequisiteId === null;
+    case "PROGRESSIVE_STEP":
+      return lesson.primaryPrerequisiteId !== null;
+    case "UNLOCKED":
+      return !lesson.isPrerequisiteLocked;
   }
 }
 
@@ -322,42 +598,80 @@ export function filterGloLessons(
   const q = filters.searchQuery.trim().toLowerCase();
 
   return lessons.filter((lesson) => {
-    if (filters.discipline !== "ALL" && lesson.discipline !== filters.discipline) {
-      return false;
+    if (filters.discipline === "YOGA") {
+      if (lesson.discipline !== "YOGA") {
+        return false;
+      }
+      const { yoga } = filters;
+      if (yoga.yogaSubModule !== "ALL" && lesson.yogaSubModule !== yoga.yogaSubModule) {
+        return false;
+      }
+      if (
+        yoga.yogaSubModule === "ASANA" &&
+        yoga.asanaStage !== "ALL" &&
+        lesson.difficulty !== yoga.asanaStage
+      ) {
+        return false;
+      }
+      if (yoga.difficulty !== "ALL" && lesson.difficulty !== yoga.difficulty) {
+        return false;
+      }
+      if (yoga.style !== "ALL" && lesson.style.toLowerCase() !== yoga.style.toLowerCase()) {
+        return false;
+      }
+      if (
+        yoga.category !== "ALL" &&
+        lesson.category.toLowerCase() !== yoga.category.toLowerCase()
+      ) {
+        return false;
+      }
+      if (
+        yoga.muscle !== "ALL" &&
+        !lesson.targetMusclesPrimary.includes(yoga.muscle) &&
+        !lesson.targetMusclesSecondary.includes(yoga.muscle)
+      ) {
+        return false;
+      }
+      if (yoga.chakra !== "ALL" && !lesson.targetChakras.includes(yoga.chakra)) {
+        return false;
+      }
+    } else if (filters.discipline === "CALISTHENICS") {
+      if (lesson.discipline !== "CALISTHENICS" || lesson.yogaSubModule !== null) {
+        return false;
+      }
+      const { calisthenics } = filters;
+      if (
+        calisthenics.difficulty !== "ALL" &&
+        lesson.difficulty !== calisthenics.difficulty
+      ) {
+        return false;
+      }
+      if (
+        calisthenics.category !== "ALL" &&
+        lesson.category.toLowerCase() !== calisthenics.category.toLowerCase()
+      ) {
+        return false;
+      }
+      if (
+        calisthenics.style !== "ALL" &&
+        lesson.style.toLowerCase() !== calisthenics.style.toLowerCase()
+      ) {
+        return false;
+      }
+      if (
+        calisthenics.muscle !== "ALL" &&
+        !lesson.targetMusclesPrimary.includes(calisthenics.muscle) &&
+        !lesson.targetMusclesSecondary.includes(calisthenics.muscle)
+      ) {
+        return false;
+      }
+      if (!matchesCalisthenicsPrerequisite(lesson, calisthenics.prerequisite)) {
+        return false;
+      }
     }
-    if (
-      filters.stageNumber !== "ALL" &&
-      lesson.pathStageNumber !== filters.stageNumber
-    ) {
-      return false;
-    }
-    if (!matchesPracticeCluster(lesson, filters.practiceCluster)) {
-      return false;
-    }
-    if (filters.style !== "ALL" && lesson.style.toLowerCase() !== filters.style.toLowerCase()) {
-      return false;
-    }
-    if (filters.difficulty !== "ALL" && lesson.difficulty !== filters.difficulty) {
-      return false;
-    }
-    if (
-      filters.category !== "ALL" &&
-      lesson.category.toLowerCase() !== filters.category.toLowerCase()
-    ) {
-      return false;
-    }
-    if (
-      filters.muscle !== "ALL" &&
-      !lesson.targetMusclesPrimary.includes(filters.muscle) &&
-      !lesson.targetMusclesSecondary.includes(filters.muscle)
-    ) {
-      return false;
-    }
-    if (filters.chakra !== "ALL" && !lesson.targetChakras.includes(filters.chakra)) {
-      return false;
-    }
+
     if (q) {
-      const hay = [
+      const searchableTokens = [
         lesson.titleEn,
         lesson.subtitleEn,
         lesson.sanskritOrAltName ?? "",
@@ -365,11 +679,13 @@ export function filterGloLessons(
         lesson.style,
         lesson.category,
         lesson.discipline,
+        formatFitnessHierarchyBreadcrumb(lesson, "en"),
         lesson.pathTitleEn ?? "",
-        ...lesson.targetChakras,
-      ]
-        .join(" ")
-        .toLowerCase();
+      ];
+      if (filters.discipline !== "CALISTHENICS") {
+        searchableTokens.push(lesson.yogaSubModule ?? "", ...lesson.targetChakras);
+      }
+      const hay = searchableTokens.join(" ").toLowerCase();
       if (!hay.includes(q)) {
         return false;
       }
@@ -385,71 +701,121 @@ export function filterGloPaths(
   const q = filters.searchQuery.trim().toLowerCase();
 
   return paths.filter((path) => {
-    if (filters.discipline !== "ALL" && path.discipline !== filters.discipline) {
-      return false;
+    if (filters.discipline === "YOGA") {
+      if (path.discipline !== "YOGA") {
+        return false;
+      }
+      const { yoga } = filters;
+      if (yoga.yogaSubModule !== "ALL" && path.yogaSubModule !== yoga.yogaSubModule) {
+        return false;
+      }
+      if (
+        yoga.yogaSubModule === "ASANA" &&
+        yoga.asanaStage !== "ALL" &&
+        path.difficulty !== yoga.asanaStage
+      ) {
+        return false;
+      }
+      if (
+        yoga.difficulty !== "ALL" &&
+        path.difficulty !== yoga.difficulty &&
+        !path.steps.some((s) => s.difficulty === yoga.difficulty)
+      ) {
+        return false;
+      }
+      if (
+        yoga.style !== "ALL" &&
+        path.style.toLowerCase() !== yoga.style.toLowerCase() &&
+        !path.steps.some((s) => s.style.toLowerCase() === yoga.style.toLowerCase())
+      ) {
+        return false;
+      }
+      if (
+        yoga.category !== "ALL" &&
+        !path.steps.some((s) => s.category.toLowerCase() === yoga.category.toLowerCase())
+      ) {
+        return false;
+      }
+      if (
+        yoga.muscle !== "ALL" &&
+        !path.steps.some(
+          (s) =>
+            s.targetMusclesPrimary.includes(yoga.muscle as CanonicalMuscleKey) ||
+            s.targetMusclesSecondary.includes(yoga.muscle as CanonicalMuscleKey),
+        )
+      ) {
+        return false;
+      }
+      if (
+        yoga.chakra !== "ALL" &&
+        !path.steps.some((s) => s.targetChakras.includes(yoga.chakra as CanonicalChakraKey))
+      ) {
+        return false;
+      }
+    } else if (filters.discipline === "CALISTHENICS") {
+      if (path.discipline !== "CALISTHENICS" || path.yogaSubModule !== null) {
+        return false;
+      }
+      const { calisthenics } = filters;
+      if (
+        calisthenics.difficulty !== "ALL" &&
+        path.difficulty !== calisthenics.difficulty &&
+        !path.steps.some((s) => s.difficulty === calisthenics.difficulty)
+      ) {
+        return false;
+      }
+      if (
+        calisthenics.category !== "ALL" &&
+        !path.steps.some(
+          (s) => s.category.toLowerCase() === calisthenics.category.toLowerCase(),
+        )
+      ) {
+        return false;
+      }
+      if (
+        calisthenics.style !== "ALL" &&
+        path.style.toLowerCase() !== calisthenics.style.toLowerCase() &&
+        !path.steps.some((s) => s.style.toLowerCase() === calisthenics.style.toLowerCase())
+      ) {
+        return false;
+      }
+      if (
+        calisthenics.muscle !== "ALL" &&
+        !path.steps.some(
+          (s) =>
+            s.targetMusclesPrimary.includes(calisthenics.muscle as CanonicalMuscleKey) ||
+            s.targetMusclesSecondary.includes(calisthenics.muscle as CanonicalMuscleKey),
+        )
+      ) {
+        return false;
+      }
+      if (
+        calisthenics.prerequisite !== "ALL" &&
+        !path.steps.some((s) => matchesCalisthenicsPrerequisite(s, calisthenics.prerequisite))
+      ) {
+        return false;
+      }
     }
-    if (filters.stageNumber !== "ALL" && path.stageNumber !== filters.stageNumber) {
-      return false;
-    }
-    if (
-      filters.practiceCluster !== "ALL" &&
-      !path.steps.some((step) => matchesPracticeCluster(step, filters.practiceCluster))
-    ) {
-      return false;
-    }
-    if (
-      filters.style !== "ALL" &&
-      path.style.toLowerCase() !== filters.style.toLowerCase() &&
-      !path.steps.some((s) => s.style.toLowerCase() === filters.style.toLowerCase())
-    ) {
-      return false;
-    }
-    if (
-      filters.difficulty !== "ALL" &&
-      path.difficulty !== filters.difficulty &&
-      !path.steps.some((s) => s.difficulty === filters.difficulty)
-    ) {
-      return false;
-    }
-    if (
-      filters.category !== "ALL" &&
-      !path.steps.some((s) => s.category.toLowerCase() === filters.category.toLowerCase())
-    ) {
-      return false;
-    }
-    if (
-      filters.muscle !== "ALL" &&
-      !path.steps.some(
-        (s) =>
-          s.targetMusclesPrimary.includes(filters.muscle as CanonicalMuscleKey) ||
-          s.targetMusclesSecondary.includes(filters.muscle as CanonicalMuscleKey),
-      )
-    ) {
-      return false;
-    }
-    if (
-      filters.chakra !== "ALL" &&
-      !path.steps.some((s) => s.targetChakras.includes(filters.chakra as CanonicalChakraKey))
-    ) {
-      return false;
-    }
+
     if (q) {
-      const hay = [
+      const searchableTokens = [
         path.titleEn,
         path.descriptionEn,
         path.pedagogicalFocusEn ?? "",
         path.style,
         path.discipline,
-        `stage ${path.stageNumber}`,
+        formatFitnessHierarchyBreadcrumb(path, "en"),
         ...path.steps.flatMap((s) => [
           s.titleEn,
           s.sanskritOrAltName ?? "",
           s.practiceGroup,
           s.category,
         ]),
-      ]
-        .join(" ")
-        .toLowerCase();
+      ];
+      if (filters.discipline !== "CALISTHENICS") {
+        searchableTokens.push(path.yogaSubModule ?? "");
+      }
+      const hay = searchableTokens.join(" ").toLowerCase();
       if (!hay.includes(q)) {
         return false;
       }
@@ -458,21 +824,464 @@ export function filterGloPaths(
   });
 }
 
+// ============================================================================
+// 3A. Dedicated Module-Specific Filter Panels (Yoga vs. Calisthenics)
+// ============================================================================
+
+interface YogaFilterPanelProps {
+  yoga: YogaFilterState;
+  catalog: ScopedFilterCatalog["yoga"];
+  onChange: (nextYoga: YogaFilterState) => void;
+  onClear: () => void;
+  onClose: () => void;
+}
+
+export function YogaFilterPanel({
+  yoga,
+  catalog,
+  onChange,
+  onClear,
+  onClose,
+}: YogaFilterPanelProps) {
+  const effectiveLevel =
+    yoga.difficulty !== "ALL"
+      ? yoga.difficulty
+      : yoga.yogaSubModule === "ASANA" && yoga.asanaStage !== "ALL"
+        ? yoga.asanaStage
+        : "ALL";
+
+  return (
+    <div data-testid="glo-yoga-filter-panel">
+      <div className="flex items-center justify-between border-b border-stone-100 pb-3 dark:border-stone-800">
+        <span className="text-sm font-semibold text-stone-900 dark:text-white">
+          Refine yoga classes &amp; psychophysiology
+        </span>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            data-testid="glo-filter-panel-clear"
+            onClick={onClear}
+            className="text-xs font-medium text-stone-500 underline-offset-4 hover:text-stone-900 hover:underline dark:text-stone-400 dark:hover:text-white"
+          >
+            Clear
+          </button>
+          <button
+            type="button"
+            data-testid="glo-filter-panel-done"
+            onClick={onClose}
+            className="rounded-full bg-stone-900 px-3 py-1 text-xs font-semibold text-white transition hover:bg-stone-800 dark:bg-white dark:text-stone-950 dark:hover:bg-stone-200"
+          >
+            Done
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Level */}
+        <div>
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+            Level
+          </label>
+          <select
+            aria-label="Filter Yoga by Level"
+            value={effectiveLevel}
+            onChange={(e) => {
+              const nextLevel = e.target.value as FitnessDifficulty | "ALL";
+              onChange({
+                ...yoga,
+                difficulty: nextLevel,
+                asanaStage: yoga.yogaSubModule === "ASANA" ? nextLevel : "ALL",
+              });
+            }}
+            className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900 focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-[#0F131B] dark:text-stone-100"
+          >
+            <option value="ALL">All levels</option>
+            {FITNESS_DIFFICULTIES.map((diff) => (
+              <option key={diff} value={diff}>
+                {FITNESS_DIFFICULTY_LABELS[diff].en} ({formatGloLevel(diff)})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Yoga Branch */}
+        <div>
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+            Yoga Branch
+          </label>
+          <select
+            aria-label="Filter by Yoga Branch"
+            value={yoga.yogaSubModule}
+            onChange={(e) => {
+              const nextBranch = e.target.value as YogaSubModule | "ALL";
+              onChange({
+                ...yoga,
+                yogaSubModule: nextBranch,
+                asanaStage: nextBranch === "ASANA" ? yoga.difficulty : "ALL",
+              });
+            }}
+            className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900 focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-[#0F131B] dark:text-stone-100"
+          >
+            <option value="ALL">All branches</option>
+            {YOGA_SUB_MODULES.map((branchKey) => (
+              <option key={branchKey} value={branchKey}>
+                {YOGA_SUBMODULE_CATALOG[branchKey].titleEn}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Yoga Style / Tradition */}
+        <div>
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+            Yoga Style
+          </label>
+          <select
+            aria-label="Filter by Yoga Style"
+            value={yoga.style}
+            onChange={(e) =>
+              onChange({
+                ...yoga,
+                style: e.target.value,
+              })
+            }
+            className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900 focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-[#0F131B] dark:text-stone-100"
+          >
+            <option value="ALL">All yoga styles</option>
+            {catalog.styles.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Focus Area */}
+        <div>
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+            Focus Area
+          </label>
+          <select
+            aria-label="Filter Yoga by Focus Area"
+            value={yoga.category}
+            onChange={(e) =>
+              onChange({
+                ...yoga,
+                category: e.target.value,
+              })
+            }
+            className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900 focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-[#0F131B] dark:text-stone-100"
+          >
+            <option value="ALL">All focus areas</option>
+            {catalog.categories.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Target Chakra / Nadi Selector */}
+      <div className="mt-4 border-t border-stone-100 pt-3.5 dark:border-stone-800">
+        <span className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+          Target Chakra / Nadi
+        </span>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => onChange({ ...yoga, chakra: "ALL" })}
+            className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+              yoga.chakra === "ALL"
+                ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
+                : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300"
+            }`}
+          >
+            Any
+          </button>
+          {CANONICAL_CHAKRA_KEYS.map((key) => {
+            const selected = yoga.chakra === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                title={CANONICAL_CHAKRA_CATALOG[key].labelEn}
+                onClick={() =>
+                  onChange({
+                    ...yoga,
+                    chakra: selected ? "ALL" : key,
+                  })
+                }
+                className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                  selected
+                    ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
+                    : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300"
+                }`}
+              >
+                {YOGA_CHAKRA_FILTER_LABELS[key]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Yoga Target Muscle / Alignment Selector */}
+      <div className="mt-4 border-t border-stone-100 pt-3.5 dark:border-stone-800">
+        <span className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+          Target Muscle / Alignment
+        </span>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => onChange({ ...yoga, muscle: "ALL" })}
+            className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+              yoga.muscle === "ALL"
+                ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
+                : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300"
+            }`}
+          >
+            Any
+          </button>
+          {catalog.muscles.map((key) => {
+            const selected = yoga.muscle === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                title={CANONICAL_MUSCLE_CATALOG[key].labelEn}
+                onClick={() =>
+                  onChange({
+                    ...yoga,
+                    muscle: selected ? "ALL" : key,
+                  })
+                }
+                className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                  selected
+                    ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
+                    : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300"
+                }`}
+              >
+                {YOGA_MUSCLE_FILTER_LABELS[key]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface CalisthenicsFilterPanelProps {
+  calisthenics: CalisthenicsFilterState;
+  catalog: ScopedFilterCatalog["calisthenics"];
+  onChange: (nextCalisthenics: CalisthenicsFilterState) => void;
+  onClear: () => void;
+  onClose: () => void;
+}
+
+export function CalisthenicsFilterPanel({
+  calisthenics,
+  catalog,
+  onChange,
+  onClear,
+  onClose,
+}: CalisthenicsFilterPanelProps) {
+  return (
+    <div data-testid="glo-calisthenics-filter-panel">
+      <div className="flex items-center justify-between border-b border-stone-100 pb-3 dark:border-stone-800">
+        <span className="text-sm font-semibold text-stone-900 dark:text-white">
+          Refine calisthenics skills &amp; biomechanics
+        </span>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            data-testid="glo-filter-panel-clear"
+            onClick={onClear}
+            className="text-xs font-medium text-stone-500 underline-offset-4 hover:text-stone-900 hover:underline dark:text-stone-400 dark:hover:text-white"
+          >
+            Clear
+          </button>
+          <button
+            type="button"
+            data-testid="glo-filter-panel-done"
+            onClick={onClose}
+            className="rounded-full bg-stone-900 px-3 py-1 text-xs font-semibold text-white transition hover:bg-stone-800 dark:bg-white dark:text-stone-950 dark:hover:bg-stone-200"
+          >
+            Done
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Skill Level / Progression Stage */}
+        <div>
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+            Skill Level / Stage
+          </label>
+          <select
+            aria-label="Filter Calisthenics by Skill Level"
+            value={calisthenics.difficulty}
+            onChange={(e) =>
+              onChange({
+                ...calisthenics,
+                difficulty: e.target.value as FitnessDifficulty | "ALL",
+              })
+            }
+            className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900 focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-[#0F131B] dark:text-stone-100"
+          >
+            <option value="ALL">All progression stages</option>
+            {FITNESS_DIFFICULTIES.map((diff) => (
+              <option key={diff} value={diff}>
+                {FITNESS_DIFFICULTY_LABELS[diff].en} ({formatGloLevel(diff)})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Movement Category */}
+        <div>
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+            Movement Category
+          </label>
+          <select
+            aria-label="Filter by Movement Category"
+            value={calisthenics.category}
+            onChange={(e) =>
+              onChange({
+                ...calisthenics,
+                category: e.target.value,
+              })
+            }
+            className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900 focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-[#0F131B] dark:text-stone-100"
+          >
+            <option value="ALL">All movement categories</option>
+            {catalog.categories.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Skill Tree / Style */}
+        <div>
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+            Skill Tree / Style
+          </label>
+          <select
+            aria-label="Filter by Skill Tree Style"
+            value={calisthenics.style}
+            onChange={(e) =>
+              onChange({
+                ...calisthenics,
+                style: e.target.value,
+              })
+            }
+            className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900 focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-[#0F131B] dark:text-stone-100"
+          >
+            <option value="ALL">All skill styles</option>
+            {catalog.styles.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Prerequisites */}
+        <div>
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+            Prerequisites
+          </label>
+          <select
+            aria-label="Filter by Skill Prerequisites"
+            value={calisthenics.prerequisite}
+            onChange={(e) =>
+              onChange({
+                ...calisthenics,
+                prerequisite: e.target.value as CalisthenicsPrerequisiteFilter,
+              })
+            }
+            className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900 focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-[#0F131B] dark:text-stone-100"
+          >
+            <option value="ALL">All progression steps</option>
+            <option value="ENTRY_FOUNDATION">Entry foundation (no prereq)</option>
+            <option value="PROGRESSIVE_STEP">Builds on prerequisite</option>
+            <option value="UNLOCKED">Unlocked &amp; ready</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Target Muscle & Joint Mechanics Selector */}
+      <div className="mt-4 border-t border-stone-100 pt-3.5 dark:border-stone-800">
+        <span className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+          Target Muscle &amp; Joint Mechanics
+        </span>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => onChange({ ...calisthenics, muscle: "ALL" })}
+            className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+              calisthenics.muscle === "ALL"
+                ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
+                : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300"
+            }`}
+          >
+            Any
+          </button>
+          {catalog.muscles.map((key) => {
+            const selected = calisthenics.muscle === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                title={CANONICAL_MUSCLE_CATALOG[key].labelEn}
+                onClick={() =>
+                  onChange({
+                    ...calisthenics,
+                    muscle: selected ? "ALL" : key,
+                  })
+                }
+                className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                  selected
+                    ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
+                    : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300"
+                }`}
+              >
+                {CALISTHENICS_MUSCLE_FILTER_LABELS[key]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 interface GloSearchHeroProps {
   filters: GloFilterState;
   onChange: (next: GloFilterState) => void;
-  availableStyles: string[];
-  availableCategories: string[];
+  lessons: readonly FitnessLessonCard[];
+  hierarchySummary?: FitnessHierarchySummary | null;
+  showMasteryProgress?: boolean;
 }
 
 export function GloSearchHero({
   filters,
   onChange,
-  availableStyles,
-  availableCategories,
+  lessons,
+  hierarchySummary = null,
+  showMasteryProgress = false,
 }: GloSearchHeroProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement | null>(null);
+
+  // Automatically close any open filter popover when returning to All Fitness
+  useEffect(() => {
+    if (filters.discipline === "ALL" && filtersOpen) {
+      setFiltersOpen(false);
+    }
+  }, [filters.discipline, filtersOpen]);
 
   useEffect(() => {
     if (!filtersOpen) return;
@@ -494,29 +1303,154 @@ export function GloSearchHero({
     };
   }, [filtersOpen]);
 
+  const scopedCatalog = useMemo(() => deriveScopedFilterCatalog(lessons), [lessons]);
   const popoverCount = countPopoverFilters(filters);
 
+  const searchPlaceholder =
+    filters.discipline === "CALISTHENICS"
+      ? "Search Handstand, Pike Push-Ups, Hollow Body, Scapular Control, or muscles…"
+      : filters.discipline === "YOGA"
+        ? "Search Asana, Pranayama, Bandha, Mudra, Meditation, or Chakras…"
+        : "Search Yoga, Calisthenics, Asana, Pranayama, or Handstand skills…";
+
+  const activeFilterChips = useMemo(() => {
+    const chips: Array<{ key: string; label: string; onDismiss: () => void }> = [];
+
+    if (filters.discipline === "YOGA") {
+      const { yoga } = filters;
+      const effectiveLevel =
+        yoga.difficulty !== "ALL"
+          ? yoga.difficulty
+          : yoga.yogaSubModule === "ASANA" && yoga.asanaStage !== "ALL"
+            ? yoga.asanaStage
+            : "ALL";
+
+      if (effectiveLevel !== "ALL") {
+        chips.push({
+          key: "yoga-level",
+          label: `Level: ${FITNESS_DIFFICULTY_LABELS[effectiveLevel].en}`,
+          onDismiss: () =>
+            onChange({
+              ...filters,
+              yoga: { ...yoga, difficulty: "ALL", asanaStage: "ALL" },
+            }),
+        });
+      }
+      if (yoga.style !== "ALL") {
+        chips.push({
+          key: "yoga-style",
+          label: `Style: ${yoga.style}`,
+          onDismiss: () => onChange({ ...filters, yoga: { ...yoga, style: "ALL" } }),
+        });
+      }
+      if (yoga.category !== "ALL") {
+        chips.push({
+          key: "yoga-focus",
+          label: `Focus: ${yoga.category}`,
+          onDismiss: () => onChange({ ...filters, yoga: { ...yoga, category: "ALL" } }),
+        });
+      }
+      if (yoga.chakra !== "ALL") {
+        chips.push({
+          key: "yoga-chakra",
+          label: `Chakra/Nadi: ${YOGA_CHAKRA_FILTER_LABELS[yoga.chakra]}`,
+          onDismiss: () => onChange({ ...filters, yoga: { ...yoga, chakra: "ALL" } }),
+        });
+      }
+      if (yoga.muscle !== "ALL") {
+        chips.push({
+          key: "yoga-muscle",
+          label: `Alignment: ${YOGA_MUSCLE_FILTER_LABELS[yoga.muscle]}`,
+          onDismiss: () => onChange({ ...filters, yoga: { ...yoga, muscle: "ALL" } }),
+        });
+      }
+    } else if (filters.discipline === "CALISTHENICS") {
+      const { calisthenics } = filters;
+      if (calisthenics.difficulty !== "ALL") {
+        chips.push({
+          key: "cali-level",
+          label: `Stage: ${FITNESS_DIFFICULTY_LABELS[calisthenics.difficulty].en}`,
+          onDismiss: () =>
+            onChange({
+              ...filters,
+              calisthenics: { ...calisthenics, difficulty: "ALL" },
+            }),
+        });
+      }
+      if (calisthenics.category !== "ALL") {
+        chips.push({
+          key: "cali-category",
+          label: `Category: ${calisthenics.category}`,
+          onDismiss: () =>
+            onChange({
+              ...filters,
+              calisthenics: { ...calisthenics, category: "ALL" },
+            }),
+        });
+      }
+      if (calisthenics.style !== "ALL") {
+        chips.push({
+          key: "cali-style",
+          label: `Skill Tree: ${calisthenics.style}`,
+          onDismiss: () =>
+            onChange({
+              ...filters,
+              calisthenics: { ...calisthenics, style: "ALL" },
+            }),
+        });
+      }
+      if (calisthenics.prerequisite !== "ALL") {
+        chips.push({
+          key: "cali-prereq",
+          label: CALISTHENICS_PREREQUISITE_LABELS[calisthenics.prerequisite],
+          onDismiss: () =>
+            onChange({
+              ...filters,
+              calisthenics: { ...calisthenics, prerequisite: "ALL" },
+            }),
+        });
+      }
+      if (calisthenics.muscle !== "ALL") {
+        chips.push({
+          key: "cali-muscle",
+          label: `Mechanics: ${CALISTHENICS_MUSCLE_FILTER_LABELS[calisthenics.muscle]}`,
+          onDismiss: () =>
+            onChange({
+              ...filters,
+              calisthenics: { ...calisthenics, muscle: "ALL" },
+            }),
+        });
+      }
+    }
+
+    return chips;
+  }, [filters, onChange]);
+
   const chipBase =
-    "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400";
+    "inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-medium transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400";
   const chipIdle =
     "border-stone-200/90 bg-white text-stone-700 shadow-sm hover:border-stone-300 hover:bg-stone-50 dark:border-stone-800 dark:bg-[#161B24] dark:text-stone-200 dark:hover:border-stone-700 dark:hover:bg-[#1D2430]";
   const chipActive =
     "border-stone-900 bg-stone-900 text-white shadow-sm dark:border-white dark:bg-white dark:text-stone-950";
 
-  const isYogaActive =
-    filters.discipline === "YOGA" && filters.practiceCluster === "ALL";
-  const isCalisthenicsActive = filters.discipline === "CALISTHENICS";
-  const isMeditationActive =
-    filters.discipline === "MEDITATION" && filters.practiceCluster === "ALL";
+  const asanaNode = hierarchySummary?.YOGA.subModules.ASANA ?? null;
+
+  const formatStageSubcaption = (stats: FitnessHierarchyNodeStats | null | undefined): string => {
+    if (!stats) return "";
+    if (showMasteryProgress) {
+      return `${stats.masteredCount}/${stats.lessonCount} mastered`;
+    }
+    return `${stats.lessonCount} ${stats.lessonCount === 1 ? "class" : "classes"}`;
+  };
 
   return (
     <section
       aria-label="Search classes and guided programs"
-      className="border-b border-stone-200/75 bg-[#F3F1EC]/85 px-6 py-10 sm:py-11 dark:border-stone-800/80 dark:bg-[#10141C]"
+      className="border-b border-stone-200/75 bg-[#F3F1EC]/85 px-6 py-9 sm:py-10 dark:border-stone-800/80 dark:bg-[#10141C]"
     >
       <div className="mx-auto max-w-4xl">
         {/* Centered Pill Search Input */}
-        <div className="mx-auto max-w-3xl relative flex items-center">
+        <div className="relative mx-auto flex max-w-3xl items-center">
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
@@ -537,7 +1471,7 @@ export function GloSearchHero({
             data-testid="glo-search-input"
             value={filters.searchQuery}
             onChange={(e) => onChange({ ...filters, searchQuery: e.target.value })}
-            placeholder="Search Pawanmuktasana, Pranayama, Bandhas, Inversions, Handstand, or Chakras…"
+            placeholder={searchPlaceholder}
             className="h-[52px] w-full rounded-full border border-stone-200/95 bg-white py-3.5 pr-12 pl-12 text-[15px] text-stone-900 shadow-sm transition placeholder:text-stone-400 focus:border-stone-400 focus:shadow-md focus:outline-none dark:border-stone-800 dark:bg-[#171C26] dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-stone-600"
           />
 
@@ -555,399 +1489,340 @@ export function GloSearchHero({
           )}
         </div>
 
-        {/* Centered Horizontal Pill Chip Rows: Disciplines & Classical Groups + Stage 1-6 */}
-        <div ref={popoverRef} className="relative mt-4 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {/* 1. Filters Popover Trigger */}
+        {/* Progressive 3-Row Hierarchical Drill-Down */}
+        <div ref={popoverRef} className="relative mt-4 space-y-3">
+          {/* ROW 1 — Fitness Sub-Module Switcher: All Fitness | Yoga | Calisthenics (+ Scoped Filters) */}
+          <div
+            role="toolbar"
+            aria-label="Fitness sub-modules"
+            data-testid="glo-row1-discipline-bar"
+            className="flex flex-wrap items-center justify-center gap-2"
+          >
             <button
               type="button"
-              aria-expanded={filtersOpen}
-              data-testid="glo-chip-filters"
-              onClick={() => setFiltersOpen((prev) => !prev)}
-              className={`${chipBase} ${popoverCount > 0 || filtersOpen ? chipActive : chipIdle}`}
+              data-testid="glo-pill-all-fitness"
+              aria-pressed={filters.discipline === "ALL"}
+              onClick={() => {
+                setFiltersOpen(false);
+                onChange({
+                  ...filters,
+                  discipline: "ALL",
+                });
+              }}
+              className={`${chipBase} ${filters.discipline === "ALL" ? chipActive : chipIdle}`}
             >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                className="h-3.5 w-3.5"
-              >
-                <line x1="3" y1="5" x2="17" y2="5" />
-                <circle cx="7" cy="5" r="1.8" fill="currentColor" />
-                <line x1="3" y1="10" x2="17" y2="10" />
-                <circle cx="13" cy="10" r="1.8" fill="currentColor" />
-                <line x1="3" y1="15" x2="17" y2="15" />
-                <circle cx="9" cy="15" r="1.8" fill="currentColor" />
-              </svg>
-              <span>Filters</span>
-              {popoverCount > 0 && (
-                <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-white/20 px-1 text-[10px] font-bold dark:bg-stone-900/20">
-                  {popoverCount}
+              <span>All Fitness</span>
+              {hierarchySummary && (
+                <span className="text-[11px] opacity-70">
+                  ({hierarchySummary.totals.lessonCount})
                 </span>
               )}
             </button>
 
-            {/* 2. Yoga */}
             <button
               type="button"
-              data-testid="glo-chip-yoga"
-              onClick={() =>
+              data-testid="glo-pill-yoga"
+              aria-pressed={filters.discipline === "YOGA"}
+              onClick={() => {
+                if (filters.discipline !== "YOGA") {
+                  setFiltersOpen(false);
+                }
                 onChange({
                   ...filters,
-                  discipline: isYogaActive ? "ALL" : "YOGA",
-                  practiceCluster: "ALL",
-                })
-              }
-              className={`${chipBase} ${isYogaActive ? chipActive : chipIdle}`}
+                  discipline: "YOGA",
+                });
+              }}
+              className={`${chipBase} ${filters.discipline === "YOGA" ? chipActive : chipIdle}`}
             >
               <span>Yoga</span>
+              {hierarchySummary && (
+                <span className="text-[11px] opacity-70">
+                  ({hierarchySummary.YOGA.lessonCount})
+                </span>
+              )}
             </button>
 
-            {/* 3. Calisthenics */}
             <button
               type="button"
-              data-testid="glo-chip-calisthenics"
-              onClick={() =>
+              data-testid="glo-pill-calisthenics"
+              aria-pressed={filters.discipline === "CALISTHENICS"}
+              onClick={() => {
+                if (filters.discipline !== "CALISTHENICS") {
+                  setFiltersOpen(false);
+                }
                 onChange({
                   ...filters,
-                  discipline: isCalisthenicsActive ? "ALL" : "CALISTHENICS",
-                  practiceCluster: "ALL",
-                })
-              }
-              className={`${chipBase} ${isCalisthenicsActive ? chipActive : chipIdle}`}
+                  discipline: "CALISTHENICS",
+                });
+              }}
+              className={`${chipBase} ${
+                filters.discipline === "CALISTHENICS" ? chipActive : chipIdle
+              }`}
             >
               <span>Calisthenics</span>
-            </button>
-
-            {/* 4. Meditation */}
-            <button
-              type="button"
-              data-testid="glo-chip-meditation"
-              onClick={() =>
-                onChange({
-                  ...filters,
-                  discipline: isMeditationActive ? "ALL" : "MEDITATION",
-                  practiceCluster: "ALL",
-                })
-              }
-              className={`${chipBase} ${isMeditationActive ? chipActive : chipIdle}`}
-            >
-              <span>Meditation</span>
-            </button>
-
-            {/* 5. Pawanmuktasana */}
-            <button
-              type="button"
-              data-testid="glo-chip-pawanmuktasana"
-              onClick={() =>
-                onChange({
-                  ...filters,
-                  discipline: "ALL",
-                  practiceCluster:
-                    filters.practiceCluster === "PAWANMUKTASANA"
-                      ? "ALL"
-                      : "PAWANMUKTASANA",
-                })
-              }
-              className={`${chipBase} ${
-                filters.practiceCluster === "PAWANMUKTASANA" ? chipActive : chipIdle
-              }`}
-            >
-              <span>Pawanmuktasana</span>
-            </button>
-
-            {/* 6. Pranayama */}
-            <button
-              type="button"
-              data-testid="glo-chip-pranayama"
-              onClick={() =>
-                onChange({
-                  ...filters,
-                  discipline: "ALL",
-                  practiceCluster:
-                    filters.practiceCluster === "PRANAYAMA" ? "ALL" : "PRANAYAMA",
-                })
-              }
-              className={`${chipBase} ${
-                filters.practiceCluster === "PRANAYAMA" ? chipActive : chipIdle
-              }`}
-            >
-              <span>Pranayama</span>
-            </button>
-
-            {/* 7. Bandha & Mudra */}
-            <button
-              type="button"
-              data-testid="glo-chip-bandha-mudra"
-              onClick={() =>
-                onChange({
-                  ...filters,
-                  discipline: "ALL",
-                  practiceCluster:
-                    filters.practiceCluster === "BANDHA_MUDRA"
-                      ? "ALL"
-                      : "BANDHA_MUDRA",
-                })
-              }
-              className={`${chipBase} ${
-                filters.practiceCluster === "BANDHA_MUDRA" ? chipActive : chipIdle
-              }`}
-            >
-              <span>Bandha &amp; Mudra</span>
-            </button>
-
-            {/* 8. Inversions */}
-            <button
-              type="button"
-              data-testid="glo-chip-inversions"
-              onClick={() =>
-                onChange({
-                  ...filters,
-                  discipline: "ALL",
-                  practiceCluster:
-                    filters.practiceCluster === "INVERSIONS" ? "ALL" : "INVERSIONS",
-                })
-              }
-              className={`${chipBase} ${
-                filters.practiceCluster === "INVERSIONS" ? chipActive : chipIdle
-              }`}
-            >
-              <span>Inversions</span>
-            </button>
-          </div>
-
-          {/* Progressive Stage 1-6 Quick Filter Strip */}
-          <div
-            aria-label="Filter by 6-stage curriculum"
-            className="flex flex-wrap items-center justify-center gap-1.5"
-          >
-            {([1, 2, 3, 4, 5, 6] as const).map((stage) => {
-              const active = filters.stageNumber === stage;
-              return (
-                <button
-                  key={stage}
-                  type="button"
-                  data-testid={`glo-chip-stage-${stage}`}
-                  onClick={() =>
-                    onChange({
-                      ...filters,
-                      stageNumber: active ? "ALL" : stage,
-                    })
-                  }
-                  className={`rounded-full border px-3 py-1 text-[11px] font-medium transition ${
-                    active
-                      ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
-                      : "border-stone-200/90 bg-white/80 text-stone-600 hover:border-stone-300 hover:text-stone-900 dark:border-stone-800 dark:bg-[#141922] dark:text-stone-300 dark:hover:border-stone-700"
-                  }`}
-                >
-                  Stage {stage}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Sleek Filters Popover */}
-          {filtersOpen && (
-            <div
-              role="dialog"
-              aria-label="Class filters"
-              data-testid="glo-filters-popover"
-              className="absolute top-20 left-1/2 z-30 w-full max-w-2xl -translate-x-1/2 rounded-2xl border border-stone-200 bg-white p-5 text-left shadow-2xl dark:border-stone-800 dark:bg-[#161B26]"
-            >
-              <div className="flex items-center justify-between border-b border-stone-100 pb-3 dark:border-stone-800">
-                <span className="text-sm font-semibold text-stone-900 dark:text-white">
-                  Refine classes &amp; psychic physiology
+              {hierarchySummary && (
+                <span className="text-[11px] opacity-70">
+                  ({hierarchySummary.CALISTHENICS.lessonCount})
                 </span>
-                <div className="flex items-center gap-3">
+              )}
+            </button>
+
+            {/* Conditional Filters Trigger — Hidden completely on All Fitness ("ALL") */}
+            {filters.discipline !== "ALL" && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="mx-0.5 hidden h-4 w-px bg-stone-300/80 sm:inline-block dark:bg-stone-700/80"
+                />
+
+                <button
+                  type="button"
+                  aria-expanded={filtersOpen}
+                  data-testid="glo-chip-filters"
+                  onClick={() => setFiltersOpen((prev) => !prev)}
+                  className={`${chipBase} ${popoverCount > 0 || filtersOpen ? chipActive : chipIdle}`}
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    className="h-3.5 w-3.5"
+                  >
+                    <line x1="3" y1="5" x2="17" y2="5" />
+                    <circle cx="7" cy="5" r="1.8" fill="currentColor" />
+                    <line x1="3" y1="10" x2="17" y2="10" />
+                    <circle cx="13" cy="10" r="1.8" fill="currentColor" />
+                    <line x1="3" y1="15" x2="17" y2="15" />
+                    <circle cx="9" cy="15" r="1.8" fill="currentColor" />
+                  </svg>
+                  <span>Filters</span>
+                  {popoverCount > 0 && (
+                    <span
+                      data-testid="glo-chip-filters-count"
+                      className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-white/20 px-1 text-[10px] font-bold dark:bg-stone-900/20"
+                    >
+                      {popoverCount}
+                    </span>
+                  )}
+                </button>
+              </>
+            )}
+          </div>
+
+          {/* ROW 2 — Yoga Sub-Modules (rendered ONLY when discipline === "YOGA") */}
+          {filters.discipline === "YOGA" && (
+            <div
+              role="toolbar"
+              aria-label="Yoga sub-modules"
+              data-testid="glo-row2-yoga-submodules"
+              className="flex flex-wrap items-center justify-center gap-1.5 pt-0.5"
+            >
+              <button
+                type="button"
+                data-testid="glo-yoga-pill-all"
+                aria-pressed={filters.yoga.yogaSubModule === "ALL"}
+                onClick={() =>
+                  onChange({
+                    ...filters,
+                    discipline: "YOGA",
+                    yoga: {
+                      ...filters.yoga,
+                      yogaSubModule: "ALL",
+                      asanaStage: "ALL",
+                    },
+                  })
+                }
+                className={`rounded-full border px-3.5 py-1 text-xs font-medium transition ${
+                  filters.yoga.yogaSubModule === "ALL"
+                    ? "border-stone-900 bg-stone-900 text-white shadow-sm dark:border-white dark:bg-white dark:text-stone-950"
+                    : "border-stone-200/90 bg-white/90 text-stone-600 hover:border-stone-300 hover:text-stone-900 dark:border-stone-800 dark:bg-[#141922] dark:text-stone-300 dark:hover:border-stone-700"
+                }`}
+              >
+                All Yoga
+              </button>
+
+              {YOGA_SUB_MODULES.map((subKey) => {
+                const subMeta = YOGA_SUBMODULE_CATALOG[subKey];
+                const isSelected = filters.yoga.yogaSubModule === subKey;
+                const branchCount = hierarchySummary?.YOGA.subModules[subKey]?.lessonCount;
+                return (
                   <button
+                    key={subKey}
                     type="button"
+                    data-testid={`glo-yoga-pill-${subKey.toLowerCase()}`}
+                    aria-pressed={isSelected}
                     onClick={() =>
                       onChange({
-                        ...INITIAL_GLO_FILTER_STATE,
-                        searchQuery: filters.searchQuery,
-                      })
-                    }
-                    className="text-xs font-medium text-stone-500 underline-offset-4 hover:text-stone-900 hover:underline dark:text-stone-400 dark:hover:text-white"
-                  >
-                    Clear
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFiltersOpen(false)}
-                    className="rounded-full bg-stone-900 px-3 py-1 text-xs font-semibold text-white transition hover:bg-stone-800 dark:bg-white dark:text-stone-950 dark:hover:bg-stone-200"
-                  >
-                    Done
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-4 grid gap-4 sm:grid-cols-3">
-                {/* Level */}
-                <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-                    Level
-                  </label>
-                  <select
-                    aria-label="Filter by Level"
-                    value={filters.difficulty}
-                    onChange={(e) =>
-                      onChange({
                         ...filters,
-                        difficulty: e.target.value as FitnessDifficulty | "ALL",
+                        discipline: "YOGA",
+                        yoga: {
+                          ...filters.yoga,
+                          yogaSubModule: subKey,
+                          asanaStage: subKey === "ASANA" ? filters.yoga.difficulty : "ALL",
+                        },
                       })
                     }
-                    className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900 focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-[#0F131B] dark:text-stone-100"
-                  >
-                    <option value="ALL">All levels</option>
-                    {FITNESS_DIFFICULTIES.map((diff) => (
-                      <option key={diff} value={diff}>
-                        {formatGloLevel(diff)} ({diff.charAt(0) + diff.slice(1).toLowerCase()})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Style */}
-                <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-                    Style
-                  </label>
-                  <select
-                    aria-label="Filter by Style"
-                    value={filters.style}
-                    onChange={(e) =>
-                      onChange({
-                        ...filters,
-                        style: e.target.value,
-                      })
-                    }
-                    className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900 focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-[#0F131B] dark:text-stone-100"
-                  >
-                    <option value="ALL">All styles</option>
-                    {availableStyles.map((st) => (
-                      <option key={st} value={st}>
-                        {st}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Focus / Category */}
-                <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-                    Focus
-                  </label>
-                  <select
-                    aria-label="Filter by Focus"
-                    value={filters.category}
-                    onChange={(e) =>
-                      onChange({
-                        ...filters,
-                        category: e.target.value,
-                      })
-                    }
-                    className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900 focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-[#0F131B] dark:text-stone-100"
-                  >
-                    <option value="ALL">All focus areas</option>
-                    {availableCategories.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Target Chakra / Nadi Selector */}
-              <div className="mt-4 border-t border-stone-100 pt-3.5 dark:border-stone-800">
-                <span className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-                  Target Chakra / Nadi
-                </span>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onChange({ ...filters, chakra: "ALL" })}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                      filters.chakra === "ALL"
-                        ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
-                        : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300"
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-medium transition ${
+                      isSelected
+                        ? "border-stone-900 bg-stone-900 text-white shadow-sm dark:border-white dark:bg-white dark:text-stone-950"
+                        : "border-stone-200/90 bg-white/90 text-stone-600 hover:border-stone-300 hover:text-stone-900 dark:border-stone-800 dark:bg-[#141922] dark:text-stone-300 dark:hover:border-stone-700"
                     }`}
                   >
-                    Any
+                    <span>{subMeta.titleEn}</span>
+                    {branchCount !== undefined && (
+                      <span className="text-[10px] opacity-70">({branchCount})</span>
+                    )}
                   </button>
-                  {CANONICAL_CHAKRA_KEYS.map((key) => {
-                    const selected = filters.chakra === key;
-                    const shortLabel =
-                      CANONICAL_CHAKRA_CATALOG[key].labelEn.split("(")[0]?.trim() ?? key;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() =>
-                          onChange({
-                            ...filters,
-                            chakra: selected ? "ALL" : key,
-                          })
-                        }
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                          selected
-                            ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
-                            : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300"
-                        }`}
-                      >
-                        {shortLabel}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                );
+              })}
+            </div>
+          )}
 
-              {/* Target Muscle Selector */}
-              <div className="mt-4 border-t border-stone-100 pt-3.5 dark:border-stone-800">
-                <span className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-                  Target Muscle
-                </span>
-                <div className="mt-2 flex flex-wrap gap-1.5">
+          {/* ROW 3 — Asana Difficulty Stages (rendered ONLY when Yoga -> Asana is selected) */}
+          {filters.discipline === "YOGA" && filters.yoga.yogaSubModule === "ASANA" && (
+            <div
+              role="toolbar"
+              aria-label="Asana difficulty stages"
+              data-testid="glo-row3-asana-stages"
+              className="mx-auto grid max-w-3xl grid-cols-2 gap-2 pt-1 sm:grid-cols-4"
+            >
+              {(
+                [
+                  {
+                    key: "ALL" as const,
+                    label: "All Asana",
+                    stats: asanaNode,
+                  },
+                  {
+                    key: "BEGINNER" as const,
+                    label: "Beginner",
+                    stats: asanaNode?.stages.BEGINNER,
+                  },
+                  {
+                    key: "INTERMEDIATE" as const,
+                    label: "Intermediate",
+                    stats: asanaNode?.stages.INTERMEDIATE,
+                  },
+                  {
+                    key: "ADVANCED" as const,
+                    label: "Advanced",
+                    stats: asanaNode?.stages.ADVANCED,
+                  },
+                ] as const
+              ).map((stageItem) => {
+                const active = filters.yoga.asanaStage === stageItem.key;
+                const subcaption = formatStageSubcaption(stageItem.stats);
+                return (
                   <button
+                    key={stageItem.key}
                     type="button"
-                    onClick={() => onChange({ ...filters, muscle: "ALL" })}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                      filters.muscle === "ALL"
-                        ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
-                        : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300"
+                    data-testid={`glo-asana-stage-${stageItem.key.toLowerCase()}`}
+                    aria-pressed={active}
+                    onClick={() =>
+                      onChange({
+                        ...filters,
+                        discipline: "YOGA",
+                        yoga: {
+                          ...filters.yoga,
+                          yogaSubModule: "ASANA",
+                          asanaStage: stageItem.key,
+                          difficulty: stageItem.key,
+                        },
+                      })
+                    }
+                    className={`flex flex-col items-start rounded-2xl border px-3.5 py-2.5 text-left transition ${
+                      active
+                        ? "border-stone-900 bg-stone-900 text-white shadow-sm dark:border-white dark:bg-white dark:text-stone-950"
+                        : "border-stone-200/90 bg-white/95 text-stone-800 hover:border-stone-300 dark:border-stone-800 dark:bg-[#141922] dark:text-stone-200 dark:hover:border-stone-700"
                     }`}
                   >
-                    Any
-                  </button>
-                  {CANONICAL_MUSCLE_KEYS.map((key) => {
-                    const selected = filters.muscle === key;
-                    const shortLabel =
-                      CANONICAL_MUSCLE_CATALOG[key].labelEn.split("&")[0]?.trim() ?? key;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() =>
-                          onChange({
-                            ...filters,
-                            muscle: selected ? "ALL" : key,
-                          })
-                        }
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                          selected
-                            ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-950"
-                            : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300 dark:border-stone-800 dark:bg-[#0F131B] dark:text-stone-300"
+                    <div className="flex w-full items-center justify-between gap-1.5">
+                      <span className="text-xs font-semibold">{stageItem.label}</span>
+                      {stageItem.key !== "ALL" && (
+                        <LevelBarsIcon difficulty={stageItem.key} className="h-3 w-3 opacity-80" />
+                      )}
+                    </div>
+                    {subcaption && (
+                      <span
+                        className={`mt-0.5 text-[11px] ${
+                          active
+                            ? "text-white/80 dark:text-stone-700"
+                            : "text-stone-500 dark:text-stone-400"
                         }`}
                       >
-                        {shortLabel}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                        {subcaption}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Scoped Active Filter Chips (strictly for currently active submodule) */}
+          {filters.discipline !== "ALL" && activeFilterChips.length > 0 && (
+            <div
+              data-testid="glo-active-filter-chips"
+              className="flex flex-wrap items-center justify-center gap-1.5 pt-0.5"
+            >
+              {activeFilterChips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={chip.onDismiss}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-stone-300/90 bg-white px-3 py-1 text-[11px] font-medium text-stone-700 shadow-sm transition hover:border-stone-400 hover:text-stone-950 dark:border-stone-700 dark:bg-[#161B24] dark:text-stone-200 dark:hover:border-stone-500 dark:hover:text-white"
+                >
+                  <span>{chip.label}</span>
+                  <span aria-hidden="true" className="text-stone-400 dark:text-stone-500">
+                    &times;
+                  </span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => onChange(clearActiveModuleFilters(filters))}
+                className="px-2 py-1 text-[11px] font-medium text-stone-600 underline underline-offset-4 transition hover:text-stone-950 dark:text-stone-400 dark:hover:text-white"
+              >
+                Clear filters
+              </button>
+            </div>
+          )}
+
+          {/* Dynamic Module-Specific Filter Popover (Never rendered on All Fitness) */}
+          {filtersOpen && filters.discipline !== "ALL" && (
+            <div
+              role="dialog"
+              aria-label={
+                filters.discipline === "YOGA"
+                  ? "Yoga class filters"
+                  : "Calisthenics skill filters"
+              }
+              data-testid="glo-filters-popover"
+              data-filter-module={filters.discipline.toLowerCase()}
+              className="absolute top-full left-1/2 z-30 mt-3 w-full max-w-2xl -translate-x-1/2 rounded-2xl border border-stone-200 bg-white p-5 text-left shadow-2xl dark:border-stone-800 dark:bg-[#161B26]"
+            >
+              {filters.discipline === "YOGA" ? (
+                <YogaFilterPanel
+                  yoga={filters.yoga}
+                  catalog={scopedCatalog.yoga}
+                  onChange={(nextYoga) => onChange({ ...filters, yoga: nextYoga })}
+                  onClear={() => onChange(clearActiveModuleFilters(filters))}
+                  onClose={() => setFiltersOpen(false)}
+                />
+              ) : (
+                <CalisthenicsFilterPanel
+                  calisthenics={filters.calisthenics}
+                  catalog={scopedCatalog.calisthenics}
+                  onChange={(nextCalisthenics) =>
+                    onChange({ ...filters, calisthenics: nextCalisthenics })
+                  }
+                  onClear={() => onChange(clearActiveModuleFilters(filters))}
+                  onClose={() => setFiltersOpen(false)}
+                />
+              )}
             </div>
           )}
         </div>
@@ -992,6 +1867,10 @@ export function GloClassCard({
   const status = lesson.userProgress?.status ?? "NOT_STARTED";
   const isTheoryOnly = lesson.supervisionLevel === "IN_PERSON_GURU_ONLY";
   const canQuickLog = Boolean(onQuickStatusChange) && !isTheoryOnly && !lesson.isPrerequisiteLocked;
+  const hierarchyBreadcrumb = useMemo(
+    () => formatFitnessHierarchyBreadcrumb(lesson, "en"),
+    [lesson],
+  );
 
   const topBadge = useMemo(() => {
     if (isTheoryOnly) {
@@ -1018,12 +1897,6 @@ export function GloClassCard({
         dotClass: "bg-amber-500",
       };
     }
-    if (lesson.pathStageNumber) {
-      return {
-        text: `Stage ${lesson.pathStageNumber} • Step ${lesson.stepOrder}`,
-        dotClass: null,
-      };
-    }
     if (preferNewBadge || !lesson.pathId || !lesson.isGlobal) {
       return {
         text: "New",
@@ -1039,7 +1912,6 @@ export function GloClassCard({
     lesson.isGlobal,
     lesson.isPrerequisiteLocked,
     lesson.pathId,
-    lesson.pathStageNumber,
     lesson.stepOrder,
     preferNewBadge,
     status,
@@ -1065,6 +1937,7 @@ export function GloClassCard({
         <EditorialYoutubePoster
           youtubeVideoId={lesson.youtubeVideoId}
           discipline={lesson.discipline}
+          yogaSubModule={lesson.yogaSubModule}
           alt={lesson.titleEn}
           className="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
         />
@@ -1094,7 +1967,13 @@ export function GloClassCard({
       {/* Borderless Default Metadata -> Elevated Glo Hover Reveal */}
       <div className="mt-3 flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[15px] font-semibold leading-snug text-stone-900 dark:text-stone-100">
+          <p
+            data-testid="card-hierarchy-breadcrumb"
+            className="truncate text-[11px] font-medium tracking-wide text-stone-500 dark:text-stone-400"
+          >
+            {hierarchyBreadcrumb}
+          </p>
+          <h3 className="mt-0.5 truncate text-[15px] font-semibold leading-snug text-stone-900 dark:text-stone-100">
             {lesson.titleEn}
           </h3>
           <p className="mt-0.5 truncate text-xs text-stone-500 dark:text-stone-400">
@@ -1223,6 +2102,7 @@ export function GloProgramCard({
 }) {
   const posterVideoId = selectProgramPosterVideoId(path);
   const hasStarted = path.completionPercent > 0 || path.inProgressCount > 0;
+  const hierarchyBreadcrumb = formatFitnessHierarchyBreadcrumb(path, "en");
 
   return (
     <article
@@ -1242,6 +2122,7 @@ export function GloProgramCard({
         coverImageUrl={path.coverImageUrl}
         youtubeVideoId={posterVideoId}
         discipline={path.discipline}
+        yogaSubModule={path.yogaSubModule}
         alt={path.titleEn}
         className="scale-[1.12] transition-transform duration-700 ease-out group-hover:scale-[1.17]"
       />
@@ -1252,18 +2133,21 @@ export function GloProgramCard({
       {/* Top Badges */}
       <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
         <span className="inline-flex items-center rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-stone-950 shadow-sm">
-          Stage {path.stageNumber} • {path.estimatedWeeks} wks
+          {path.estimatedWeeks} wks • {path.lessonCount} classes
         </span>
         <span className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-white backdrop-blur-sm">
           <LevelBarsIcon difficulty={path.difficulty} className="h-2.5 w-2.5" />
-          <span>{path.lessonCount} steps</span>
+          <span>{formatGloLevel(path.difficulty)}</span>
         </span>
       </div>
 
       {/* Bottom Program Info + Progress Bar */}
       <div className="absolute inset-x-4 bottom-4 text-white">
-        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/75">
-          {path.discipline} • {path.style} • {formatGloLevel(path.difficulty)}
+        <p
+          data-testid="program-hierarchy-breadcrumb"
+          className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/80"
+        >
+          {hierarchyBreadcrumb}
         </p>
         <h3 className="mt-1 line-clamp-2 text-lg font-semibold leading-snug tracking-tight text-white">
           {path.titleEn}
@@ -1311,6 +2195,7 @@ export function GloProgramDrawer({
   if (!path) return null;
 
   const posterVideoId = selectProgramPosterVideoId(path);
+  const drawerBreadcrumb = formatFitnessHierarchyBreadcrumb(path, "en");
 
   return (
     <div
@@ -1331,6 +2216,7 @@ export function GloProgramDrawer({
             coverImageUrl={path.coverImageUrl}
             youtubeVideoId={posterVideoId}
             discipline={path.discipline}
+            yogaSubModule={path.yogaSubModule}
             alt={path.titleEn}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/40 to-black/20" />
@@ -1348,13 +2234,14 @@ export function GloProgramDrawer({
 
           <div className="absolute inset-x-6 bottom-5 text-white">
             <div className="flex flex-wrap items-center gap-2 text-xs text-white/85">
-              <span className="rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-semibold text-stone-950">
-                Stage {path.stageNumber} • {path.estimatedWeeks} weeks
+              <span
+                data-testid="drawer-hierarchy-breadcrumb"
+                className="rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-semibold text-stone-950"
+              >
+                {drawerBreadcrumb}
               </span>
               <span>•</span>
-              <span>{path.style}</span>
-              <span>•</span>
-              <span>{formatGloLevel(path.difficulty)}</span>
+              <span>{path.estimatedWeeks} weeks</span>
               <span>•</span>
               <span>{path.lessonCount} classes</span>
             </div>
@@ -1430,6 +2317,7 @@ export function GloProgramDrawer({
                       <EditorialYoutubePoster
                         youtubeVideoId={step.youtubeVideoId}
                         discipline={step.discipline}
+                        yogaSubModule={step.yogaSubModule}
                         alt={step.titleEn}
                         className="transition-transform duration-300 group-hover:scale-105"
                       />
@@ -1441,7 +2329,7 @@ export function GloProgramDrawer({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
                         <span className="truncate text-[11px] font-medium text-stone-500 dark:text-stone-400">
-                          {step.practiceGroup}
+                          {formatFitnessHierarchyBreadcrumb(step, "en")}
                         </span>
                         {isTheory ? (
                           <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-200">

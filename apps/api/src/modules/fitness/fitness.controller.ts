@@ -18,12 +18,14 @@ import {
   AdminCreateFitnessPathRequestSchema,
   AdminUpdateFitnessLessonRequestSchema,
   AdminUpdateFitnessPathRequestSchema,
-  FitnessCatalogFilterQuerySchema,
+  FitnessLessonQuerySchema,
+  FitnessPathQuerySchema,
   UpsertFitnessLessonProgressRequestSchema,
   createSuccessResponse,
   type AdminDeleteFitnessEntityResponse,
   type ApiSuccessResponse,
-  type FitnessCatalogFilterQuery,
+  type FitnessLessonQuery,
+  type FitnessPathQuery,
   type FitnessLessonDetail,
   type FitnessLessonListResponse,
   type FitnessOverviewResponse,
@@ -53,7 +55,11 @@ import { FitnessService } from "./fitness.service";
 
 /**
  * HTTP controller for the `fitness` bounded context (`/api/v1/fitness/*`)
- * — "Fitness Studio — Yoga, Calisthenics & Meditation".
+ * — "Fitness Studio — Yoga & Calisthenics".
+ *
+ * HIERARCHY: Fitness → { YOGA → {ASANA (BEGINNER/INTERMEDIATE/ADVANCED), PRANAYAMA, BANDHA, MUDRA,
+ * MEDITATION}, CALISTHENICS (yogaSubModule = null) }. `GET /paths` and `GET /lessons` accept
+ * `discipline`, `yogaSubModule`, and `difficulty` filters.
  *
  * SECURITY & ARCHITECTURE BOUNDARIES (AGENTS.md Rule 2):
  * - Guards and decorators imported strictly from `../core` public barrel exports.
@@ -97,8 +103,8 @@ export class FitnessController {
   @Get("paths")
   async listPaths(
     @CurrentUser() principal: AuthenticatedRequestUser,
-    @Query(new ZodValidationPipe(FitnessCatalogFilterQuerySchema))
-    query: FitnessCatalogFilterQuery,
+    @Query(new ZodValidationPipe(FitnessPathQuerySchema))
+    query: FitnessPathQuery,
     @Req() req: Request,
   ): Promise<ApiSuccessResponse<FitnessPathListResponse>> {
     const result = await this.fitnessService.listPaths(principal, query);
@@ -118,8 +124,8 @@ export class FitnessController {
   @Get("lessons")
   async listLessons(
     @CurrentUser() principal: AuthenticatedRequestUser,
-    @Query(new ZodValidationPipe(FitnessCatalogFilterQuerySchema))
-    query: FitnessCatalogFilterQuery,
+    @Query(new ZodValidationPipe(FitnessLessonQuerySchema))
+    query: FitnessLessonQuery,
     @Req() req: Request,
   ): Promise<ApiSuccessResponse<FitnessLessonListResponse>> {
     const result = await this.fitnessService.listLessons(principal, query);

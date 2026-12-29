@@ -202,12 +202,25 @@ model ModuleEntitlement {
 }
 
 // ----------------------------------------------------------------------------
-// Schema: fitness (Fitness Studio — Yoga, Calisthenics & Meditation)
+// Schema: fitness (Fitness Studio — Hierarchical Sub-Modules)
+//   Fitness (root bounded context)
+//     ├── YOGA          → YogaSubModule: ASANA (BEGINNER/INTERMEDIATE/ADVANCED),
+//     │                   PRANAYAMA, BANDHA, MUDRA, MEDITATION
+//     └── CALISTHENICS  → independent peer sub-module (yogaSubModule MUST be NULL)
 // ----------------------------------------------------------------------------
 
 enum FitnessDiscipline {
   YOGA
   CALISTHENICS
+
+  @@schema("fitness")
+}
+
+enum YogaSubModule {
+  ASANA
+  PRANAYAMA
+  BANDHA
+  MUDRA
   MEDITATION
 
   @@schema("fitness")
@@ -245,6 +258,8 @@ model FitnessPath {
   prerequisitePathId String?           @db.Uuid
   slug               String
   discipline         FitnessDiscipline
+  // Required when discipline = YOGA; MUST be NULL when discipline = CALISTHENICS (enforced in API + contracts)
+  yogaSubModule      YogaSubModule?
   style              String
   difficulty         FitnessDifficulty @default(BEGINNER)
   titleEn            String
@@ -265,6 +280,7 @@ model FitnessPath {
   lessons          FitnessLesson[]
 
   @@index([tenantId, discipline, isPublished])
+  @@index([discipline, yogaSubModule, difficulty])
   @@index([stageNumber, createdAt])
   @@index([prerequisitePathId])
   @@index([slug])
@@ -280,6 +296,8 @@ model FitnessLesson {
   stepOrder                     Int                     @default(1)
   slug                          String
   discipline                    FitnessDiscipline
+  // Required when discipline = YOGA; MUST be NULL when discipline = CALISTHENICS (enforced in API + contracts)
+  yogaSubModule                 YogaSubModule?
   style                         String
   category                      String
   practiceGroup                 String                  @default("General Practice")
@@ -317,6 +335,7 @@ model FitnessLesson {
   progressLogs        FitnessLessonProgress[]
 
   @@index([tenantId, discipline, isPublished])
+  @@index([discipline, yogaSubModule, difficulty])
   @@index([pathId, stepOrder])
   @@index([primaryPrerequisiteId])
   @@index([practiceGroup])

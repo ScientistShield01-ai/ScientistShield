@@ -41,8 +41,8 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
 
   const port = configService.get("PORT", { infer: true });
-  await app.listen(port);
-  logger.log(`Modular Monolith API listening on http://localhost:${port}/api/v1`);
+  await app.listen(port, "0.0.0.0");
+  logger.log(`Modular Monolith API listening on http://0.0.0.0:${port}/api/v1`);
 }
 
 void bootstrap();

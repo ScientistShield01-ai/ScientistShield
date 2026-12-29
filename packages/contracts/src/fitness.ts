@@ -5,16 +5,211 @@ import { createApiSuccessResponseSchema } from "./api";
 // 1. Canonical Enums & Bilingual Metadata Catalogs
 // ============================================================================
 
-export const FITNESS_STUDIO_TITLE =
-  "Fitness Studio — Yoga, Calisthenics & Meditation" as const;
+export const FITNESS_STUDIO_TITLE = "Fitness Studio — Yoga & Calisthenics" as const;
 
-export const FITNESS_DISCIPLINES = ["YOGA", "CALISTHENICS", "MEDITATION"] as const;
+/**
+ * Fitness bounded-context hierarchy:
+ *
+ *   Fitness (root)
+ *     ├── YOGA          → YogaSubModule: ASANA (BEGINNER → INTERMEDIATE → ADVANCED),
+ *     │                   PRANAYAMA, BANDHA, MUDRA, MEDITATION
+ *     └── CALISTHENICS  → independent peer sub-module (`yogaSubModule` is ALWAYS null)
+ */
+export const FITNESS_DISCIPLINES = ["YOGA", "CALISTHENICS"] as const;
 export const FitnessDisciplineSchema = z.enum(FITNESS_DISCIPLINES);
 export type FitnessDiscipline = z.infer<typeof FitnessDisciplineSchema>;
+
+export const YOGA_SUB_MODULES = ["ASANA", "PRANAYAMA", "BANDHA", "MUDRA", "MEDITATION"] as const;
+export const YogaSubModuleSchema = z.enum(YOGA_SUB_MODULES);
+export type YogaSubModule = z.infer<typeof YogaSubModuleSchema>;
 
 export const FITNESS_DIFFICULTIES = ["BEGINNER", "INTERMEDIATE", "ADVANCED"] as const;
 export const FitnessDifficultySchema = z.enum(FITNESS_DIFFICULTIES);
 export type FitnessDifficulty = z.infer<typeof FitnessDifficultySchema>;
+
+export interface FitnessDisciplineMeta {
+  key: FitnessDiscipline;
+  titleEn: string;
+  titleHi: string;
+  descriptionEn: string;
+  descriptionHi: string;
+  /** Human-readable "branch" label used in breadcrumbs for non-Yoga disciplines. */
+  branchLabelEn: string;
+  branchLabelHi: string;
+}
+
+export const FITNESS_DISCIPLINE_CATALOG: Record<FitnessDiscipline, FitnessDisciplineMeta> = {
+  YOGA: {
+    key: "YOGA",
+    titleEn: "Yoga",
+    titleHi: "योग",
+    descriptionEn:
+      "Classical Hatha & Tantric Yoga organized into Asana, Pranayama, Bandha, Mudra, and Meditation branches.",
+    descriptionHi:
+      "शास्त्रीय हठ एवं तांत्रिक योग — आसन, प्राणायाम, बंध, मुद्रा एवं ध्यान शाखाओं में व्यवस्थित।",
+    branchLabelEn: "Yoga",
+    branchLabelHi: "योग",
+  },
+  CALISTHENICS: {
+    key: "CALISTHENICS",
+    titleEn: "Calisthenics",
+    titleHi: "कैलिस्थेनिक्स",
+    descriptionEn:
+      "Progressive bodyweight skill tree from scapular foundation to freestanding handstand.",
+    descriptionHi:
+      "स्कैपुला आधार से फ्रीस्टैंडिंग हैंडस्टैंड तक क्रमिक शारीरिक-भार कौशल वृक्ष।",
+    branchLabelEn: "Bodyweight Skill",
+    branchLabelHi: "शारीरिक-भार कौशल",
+  },
+};
+
+export interface YogaSubModuleMeta {
+  key: YogaSubModule;
+  order: number;
+  titleEn: string;
+  titleHi: string;
+  descriptionEn: string;
+  descriptionHi: string;
+  /** Only ASANA is further organized into explicit BEGINNER / INTERMEDIATE / ADVANCED stages. */
+  hasDifficultyStages: boolean;
+}
+
+export const YOGA_SUBMODULE_CATALOG: Record<YogaSubModule, YogaSubModuleMeta> = {
+  ASANA: {
+    key: "ASANA",
+    order: 1,
+    titleEn: "Asana",
+    titleHi: "आसन",
+    descriptionEn:
+      "Physical postures progressing through Beginner, Intermediate, and Advanced stages — from Pawanmuktasana joint awakening to Mayurasana and Vrischikasana.",
+    descriptionHi:
+      "शारीरिक आसन — प्रारंभिक, मध्यम एवं उच्च चरणों में; पवनमुक्तासन संधि जागरण से मयूरासन व वृश्चिकासन तक।",
+    hasDifficultyStages: true,
+  },
+  PRANAYAMA: {
+    key: "PRANAYAMA",
+    order: 2,
+    titleEn: "Pranayama",
+    titleHi: "प्राणायाम",
+    descriptionEn:
+      "Breath mechanics, Nadi Shodhana purification, cooling and acoustic breaths, and Bandha-gated Kumbhaka retention.",
+    descriptionHi:
+      "श्वसन यांत्रिकी, नाड़ी शोधन, शीतल एवं ध्वनि प्राणायाम तथा बंध-आधारित कुंभक।",
+    hasDifficultyStages: false,
+  },
+  BANDHA: {
+    key: "BANDHA",
+    order: 3,
+    titleEn: "Bandha",
+    titleHi: "बंध",
+    descriptionEn:
+      "The psychic locks — Jalandhara, Moola, Uddiyana, and the unified Maha Bandha that unlocks Kumbhaka and Maha Mudra.",
+    descriptionHi:
+      "त्रय बंध — जालंधर, मूल, उड्डीयान एवं महाबंध, जो कुंभक व महामुद्रा का द्वार खोलता है।",
+    hasDifficultyStages: false,
+  },
+  MUDRA: {
+    key: "MUDRA",
+    order: 4,
+    titleEn: "Mudra",
+    titleHi: "मुद्रा",
+    descriptionEn:
+      "Hasta (hand), Pratyahara gate, Mana (head), Kaya (postural), and Maha Mudra energetic seals.",
+    descriptionHi:
+      "हस्त, प्रत्याहार द्वार, मन, काया एवं महामुद्रा — प्राण को मुद्रित करने वाली शास्त्रीय मुद्राएँ।",
+    hasDifficultyStages: false,
+  },
+  MEDITATION: {
+    key: "MEDITATION",
+    order: 5,
+    titleEn: "Meditation",
+    titleHi: "ध्यान",
+    descriptionEn:
+      "Trataka, Pratyahara stillness, Soham awareness, and Chakra Dhyana — plus classical Shatkarma reference study.",
+    descriptionHi:
+      "त्राटक, प्रत्याहार स्थिरता, सोहम् जप एवं चक्र ध्यान — साथ ही शास्त्रीय षट्कर्म सैद्धांतिक अध्ययन।",
+    hasDifficultyStages: false,
+  },
+};
+
+export const FITNESS_DIFFICULTY_LABELS: Record<FitnessDifficulty, { en: string; hi: string }> = {
+  BEGINNER: { en: "Beginner", hi: "प्रारंभिक" },
+  INTERMEDIATE: { en: "Intermediate", hi: "मध्यम" },
+  ADVANCED: { en: "Advanced", hi: "उच्च" },
+};
+
+/**
+ * Canonical hierarchy breadcrumb builder shared by API consumers:
+ * - `Yoga • Asana • Beginner`
+ * - `Yoga • Pranayama`
+ * - `Calisthenics • Bodyweight Skill • Intermediate` (never shows a Yoga branch)
+ */
+export function buildFitnessHierarchyBreadcrumb(
+  item: {
+    discipline: FitnessDiscipline;
+    yogaSubModule: YogaSubModule | null;
+    difficulty: FitnessDifficulty;
+  },
+  language: "en" | "hi" = "en",
+): string[] {
+  const disciplineMeta = FITNESS_DISCIPLINE_CATALOG[item.discipline];
+  const difficultyLabel = FITNESS_DIFFICULTY_LABELS[item.difficulty][language];
+  if (item.discipline === "CALISTHENICS") {
+    return [
+      language === "hi" ? disciplineMeta.titleHi : disciplineMeta.titleEn,
+      language === "hi" ? disciplineMeta.branchLabelHi : disciplineMeta.branchLabelEn,
+      difficultyLabel,
+    ];
+  }
+  const crumbs = [language === "hi" ? disciplineMeta.titleHi : disciplineMeta.titleEn];
+  if (item.yogaSubModule) {
+    const sub = YOGA_SUBMODULE_CATALOG[item.yogaSubModule];
+    crumbs.push(language === "hi" ? sub.titleHi : sub.titleEn);
+    if (sub.hasDifficultyStages) {
+      crumbs.push(difficultyLabel);
+    }
+  }
+  return crumbs;
+}
+
+/**
+ * Formats a canonical dot-separated hierarchy breadcrumb label:
+ * - Yoga Asana: `Yoga • Asana • Beginner`
+ * - Other Yoga branch: `Yoga • Pranayama` / `Yoga • Bandha`
+ * - Calisthenics: `Calisthenics • Bodyweight Skill • Intermediate`
+ */
+export function formatFitnessHierarchyBreadcrumb(
+  item: {
+    discipline: FitnessDiscipline;
+    yogaSubModule: YogaSubModule | null;
+    difficulty: FitnessDifficulty;
+  },
+  language: "en" | "hi" = "en",
+): string {
+  return buildFitnessHierarchyBreadcrumb(item, language).join(" • ");
+}
+
+/**
+ * Normalizes the `discipline` ↔ `yogaSubModule` invariant.
+ * Returns `{ ok: false }` when a YOGA item is missing its sub-module.
+ * CALISTHENICS items are always normalized to `yogaSubModule: null`.
+ */
+export function normalizeFitnessHierarchy(
+  discipline: FitnessDiscipline,
+  yogaSubModule: YogaSubModule | null | undefined,
+): { ok: true; yogaSubModule: YogaSubModule | null } | { ok: false; reason: string } {
+  if (discipline === "CALISTHENICS") {
+    return { ok: true, yogaSubModule: null };
+  }
+  if (!yogaSubModule) {
+    return {
+      ok: false,
+      reason:
+        "yogaSubModule is required when discipline is YOGA (ASANA | PRANAYAMA | BANDHA | MUDRA | MEDITATION)",
+    };
+  }
+  return { ok: true, yogaSubModule };
+}
 
 export const FITNESS_MASTERY_STATUSES = ["NOT_STARTED", "IN_PROGRESS", "MASTERED"] as const;
 export const FitnessMasteryStatusSchema = z.enum(FITNESS_MASTERY_STATUSES);
@@ -54,6 +249,7 @@ export const CANONICAL_PRACTICE_GROUPS = [
   "Advanced Asanas",
   "Bandha & Adhara Mudras",
   "Classical Shatkarma Theory",
+  "Dhyana (Meditation Practices)",
   "Calisthenics Skill Tree",
 ] as const;
 
@@ -579,6 +775,7 @@ export type FitnessReaderSection = z.infer<typeof FitnessReaderSectionSchema>;
 
 export const FitnessCatalogFilterQuerySchema = z.object({
   discipline: FitnessDisciplineSchema.optional(),
+  yogaSubModule: YogaSubModuleSchema.optional(),
   style: z.string().trim().min(1).max(80).optional(),
   difficulty: FitnessDifficultySchema.optional(),
   category: z.string().trim().min(1).max(80).optional(),
@@ -590,6 +787,14 @@ export const FitnessCatalogFilterQuerySchema = z.object({
   search: z.string().trim().min(1).max(120).optional(),
 });
 export type FitnessCatalogFilterQuery = z.infer<typeof FitnessCatalogFilterQuerySchema>;
+
+/** `GET /fitness/lessons` hierarchical query (discipline → yogaSubModule → difficulty). */
+export const FitnessLessonQuerySchema = FitnessCatalogFilterQuerySchema;
+export type FitnessLessonQuery = FitnessCatalogFilterQuery;
+
+/** `GET /fitness/paths` hierarchical query (discipline → yogaSubModule → difficulty). */
+export const FitnessPathQuerySchema = FitnessCatalogFilterQuerySchema;
+export type FitnessPathQuery = FitnessCatalogFilterQuery;
 
 export const FitnessUserProgressSummarySchema = z.object({
   status: FitnessMasteryStatusSchema,
@@ -634,6 +839,7 @@ export const FitnessLessonStepNodeSchema = z.object({
   slug: z.string().min(1),
   stepOrder: z.number().int().positive(),
   discipline: FitnessDisciplineSchema,
+  yogaSubModule: YogaSubModuleSchema.nullable(),
   style: z.string().min(1),
   category: z.string().min(1),
   practiceGroup: z.string().min(1),
@@ -653,6 +859,7 @@ export const FitnessRelatedLessonSummarySchema = z.object({
   stepOrder: z.number().int().positive(),
   stageNumber: z.number().int().min(1).nullable(),
   discipline: FitnessDisciplineSchema,
+  yogaSubModule: YogaSubModuleSchema.nullable(),
   style: z.string().min(1),
   category: z.string().min(1),
   practiceGroup: z.string().min(1),
@@ -685,6 +892,7 @@ export const FitnessLessonCardSchema = z.object({
   stepOrder: z.number().int().positive(),
   slug: z.string().min(1),
   discipline: FitnessDisciplineSchema,
+  yogaSubModule: YogaSubModuleSchema.nullable(),
   style: z.string().min(1),
   category: z.string().min(1),
   practiceGroup: z.string().min(1),
@@ -743,6 +951,7 @@ export const FitnessPathSummarySchema = z.object({
   prerequisitePathTitleHi: z.string().nullable(),
   slug: z.string().min(1),
   discipline: FitnessDisciplineSchema,
+  yogaSubModule: YogaSubModuleSchema.nullable(),
   style: z.string().min(1),
   difficulty: FitnessDifficultySchema,
   titleEn: z.string().min(1),
@@ -783,14 +992,61 @@ export type FitnessOverviewMetrics = z.infer<typeof FitnessOverviewMetricsSchema
 export const FitnessDisciplineCountsSchema = z.object({
   YOGA: z.number().int().nonnegative(),
   CALISTHENICS: z.number().int().nonnegative(),
-  MEDITATION: z.number().int().nonnegative(),
 });
 export type FitnessDisciplineCounts = z.infer<typeof FitnessDisciplineCountsSchema>;
+
+/** Lesson/path counts and user mastery progress for a single node of the hierarchy. */
+export const FitnessHierarchyNodeStatsSchema = z.object({
+  pathCount: z.number().int().nonnegative(),
+  lessonCount: z.number().int().nonnegative(),
+  masteredCount: z.number().int().nonnegative(),
+  inProgressCount: z.number().int().nonnegative(),
+  completionPercent: z.number().int().min(0).max(100),
+});
+export type FitnessHierarchyNodeStats = z.infer<typeof FitnessHierarchyNodeStatsSchema>;
+
+export const FitnessDifficultyStageBreakdownSchema = z.object({
+  BEGINNER: FitnessHierarchyNodeStatsSchema,
+  INTERMEDIATE: FitnessHierarchyNodeStatsSchema,
+  ADVANCED: FitnessHierarchyNodeStatsSchema,
+});
+export type FitnessDifficultyStageBreakdown = z.infer<typeof FitnessDifficultyStageBreakdownSchema>;
+
+export const FitnessAsanaHierarchyNodeSchema = FitnessHierarchyNodeStatsSchema.extend({
+  stages: FitnessDifficultyStageBreakdownSchema,
+});
+
+export const FitnessYogaHierarchyNodeSchema = FitnessHierarchyNodeStatsSchema.extend({
+  subModules: z.object({
+    ASANA: FitnessAsanaHierarchyNodeSchema,
+    PRANAYAMA: FitnessHierarchyNodeStatsSchema,
+    BANDHA: FitnessHierarchyNodeStatsSchema,
+    MUDRA: FitnessHierarchyNodeStatsSchema,
+    MEDITATION: FitnessHierarchyNodeStatsSchema,
+  }),
+});
+
+export const FitnessCalisthenicsHierarchyNodeSchema = FitnessHierarchyNodeStatsSchema.extend({
+  stages: FitnessDifficultyStageBreakdownSchema,
+});
+
+/**
+ * Fitness → { YOGA → { ASANA → {BEGINNER, INTERMEDIATE, ADVANCED}, PRANAYAMA, BANDHA, MUDRA, MEDITATION },
+ *            CALISTHENICS }
+ * Progress fields are zero for the anonymous public showcase.
+ */
+export const FitnessHierarchySummarySchema = z.object({
+  totals: FitnessHierarchyNodeStatsSchema,
+  YOGA: FitnessYogaHierarchyNodeSchema,
+  CALISTHENICS: FitnessCalisthenicsHierarchyNodeSchema,
+});
+export type FitnessHierarchySummary = z.infer<typeof FitnessHierarchySummarySchema>;
 
 export const FitnessOverviewResponseSchema = z.object({
   studioTitle: z.string().min(1),
   metrics: FitnessOverviewMetricsSchema,
   disciplineCounts: FitnessDisciplineCountsSchema,
+  hierarchySummary: FitnessHierarchySummarySchema,
   continuePracticing: z.array(FitnessLessonCardSchema),
   paths: z.array(FitnessPathSummarySchema),
 });
@@ -799,6 +1055,7 @@ export type FitnessOverviewResponse = z.infer<typeof FitnessOverviewResponseSche
 export const FitnessPublicShowcaseResponseSchema = z.object({
   studioTitle: z.string().min(1),
   disciplineCounts: FitnessDisciplineCountsSchema,
+  hierarchySummary: FitnessHierarchySummarySchema,
   paths: z.array(FitnessPathSummarySchema),
   featuredLesson: FitnessLessonDetailSchema.nullable(),
   sampleLessons: z.array(FitnessLessonDetailSchema),
@@ -849,11 +1106,57 @@ const OptionalLessonSlugRefSchema = z
   .optional()
   .transform((val) => (val && val.length > 0 ? val : null));
 
-export const AdminCreateFitnessPathRequestSchema = z.object({
+/**
+ * Shared `discipline` ↔ `yogaSubModule` refinement for CREATE payloads:
+ * - YOGA          → `yogaSubModule` REQUIRED (non-null)
+ * - CALISTHENICS  → any provided `yogaSubModule` is normalized to `null`
+ */
+function refineHierarchyForCreate(
+  value: { discipline: FitnessDiscipline; yogaSubModule?: YogaSubModule | null },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.discipline === "YOGA" && !value.yogaSubModule) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["yogaSubModule"],
+      message:
+        "yogaSubModule is required when discipline is YOGA (ASANA | PRANAYAMA | BANDHA | MUDRA | MEDITATION)",
+    });
+  }
+}
+
+/**
+ * PATCH refinement: when both fields are supplied they must be consistent.
+ * When only one is supplied the API merges with the persisted row and re-validates.
+ */
+function refineHierarchyForUpdate(
+  value: { discipline?: FitnessDiscipline; yogaSubModule?: YogaSubModule | null },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.discipline === "YOGA" && value.yogaSubModule === null) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["yogaSubModule"],
+      message: "yogaSubModule cannot be null when discipline is YOGA",
+    });
+  }
+}
+
+function normalizeHierarchyOutput<
+  T extends { discipline?: FitnessDiscipline; yogaSubModule?: YogaSubModule | null },
+>(value: T): T {
+  if (value.discipline === "CALISTHENICS") {
+    return { ...value, yogaSubModule: null };
+  }
+  return value;
+}
+
+const AdminFitnessPathBaseSchema = z.object({
   slug: SlugInputSchema,
   stageNumber: z.coerce.number().int().min(1).max(12).default(1),
   prerequisitePathId: z.string().uuid().nullable().optional(),
   discipline: FitnessDisciplineSchema,
+  yogaSubModule: YogaSubModuleSchema.nullable().optional(),
   style: z.string().trim().min(2).max(80),
   difficulty: FitnessDifficultySchema.default("BEGINNER"),
   titleEn: z.string().trim().min(2).max(180),
@@ -866,24 +1169,31 @@ export const AdminCreateFitnessPathRequestSchema = z.object({
   estimatedWeeks: z.coerce.number().int().min(1).max(104).default(6),
   isPublished: z.boolean().default(true),
 });
+
+export const AdminCreateFitnessPathRequestSchema = AdminFitnessPathBaseSchema.superRefine(
+  refineHierarchyForCreate,
+).transform(normalizeHierarchyOutput);
 export type AdminCreateFitnessPathRequest = z.input<typeof AdminCreateFitnessPathRequestSchema>;
 export type ParsedAdminCreateFitnessPathRequest = z.output<
   typeof AdminCreateFitnessPathRequestSchema
 >;
 
-export const AdminUpdateFitnessPathRequestSchema = AdminCreateFitnessPathRequestSchema.partial();
+export const AdminUpdateFitnessPathRequestSchema = AdminFitnessPathBaseSchema.partial()
+  .superRefine(refineHierarchyForUpdate)
+  .transform(normalizeHierarchyOutput);
 export type AdminUpdateFitnessPathRequest = z.input<typeof AdminUpdateFitnessPathRequestSchema>;
 export type ParsedAdminUpdateFitnessPathRequest = z.output<
   typeof AdminUpdateFitnessPathRequestSchema
 >;
 
-export const AdminCreateFitnessLessonRequestSchema = z.object({
+const AdminFitnessLessonBaseSchema = z.object({
   slug: SlugInputSchema,
   pathId: z.string().uuid().nullable().optional(),
   primaryPrerequisiteId: z.string().uuid().nullable().optional(),
   requiresMasteryOfPrerequisite: z.boolean().default(false),
   stepOrder: z.coerce.number().int().min(1).max(100).default(1),
   discipline: FitnessDisciplineSchema,
+  yogaSubModule: YogaSubModuleSchema.nullable().optional(),
   style: z.string().trim().min(2).max(80),
   category: z.string().trim().min(2).max(80),
   practiceGroup: z.string().trim().min(2).max(120).default("General Practice"),
@@ -930,13 +1240,18 @@ export const AdminCreateFitnessLessonRequestSchema = z.object({
   audioUrlHi: OptionalUrlOrEmptySchema,
   isPublished: z.boolean().default(true),
 });
+
+export const AdminCreateFitnessLessonRequestSchema = AdminFitnessLessonBaseSchema.superRefine(
+  refineHierarchyForCreate,
+).transform(normalizeHierarchyOutput);
 export type AdminCreateFitnessLessonRequest = z.input<typeof AdminCreateFitnessLessonRequestSchema>;
 export type ParsedAdminCreateFitnessLessonRequest = z.output<
   typeof AdminCreateFitnessLessonRequestSchema
 >;
 
-export const AdminUpdateFitnessLessonRequestSchema =
-  AdminCreateFitnessLessonRequestSchema.partial();
+export const AdminUpdateFitnessLessonRequestSchema = AdminFitnessLessonBaseSchema.partial()
+  .superRefine(refineHierarchyForUpdate)
+  .transform(normalizeHierarchyOutput);
 export type AdminUpdateFitnessLessonRequest = z.input<typeof AdminUpdateFitnessLessonRequestSchema>;
 export type ParsedAdminUpdateFitnessLessonRequest = z.output<
   typeof AdminUpdateFitnessLessonRequestSchema

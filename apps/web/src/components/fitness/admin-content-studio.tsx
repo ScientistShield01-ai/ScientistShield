@@ -11,7 +11,10 @@ import {
   FITNESS_DIFFICULTIES,
   FITNESS_DISCIPLINES,
   FITNESS_SUPERVISION_LEVELS,
+  YOGA_SUB_MODULES,
+  YOGA_SUBMODULE_CATALOG,
   extractYoutubeVideoId,
+  formatFitnessHierarchyBreadcrumb,
   type CanonicalChakraKey,
   type CanonicalMuscleKey,
   type CanonicalOrganKey,
@@ -22,6 +25,7 @@ import {
   type FitnessLessonDetail,
   type FitnessPathSummary,
   type FitnessSupervisionLevel,
+  type YogaSubModule,
 } from "@repo/contracts";
 import { type FormEvent, useMemo, useState } from "react";
 import {
@@ -68,6 +72,7 @@ export function AdminContentStudio({
   const [pathStageNumber, setPathStageNumber] = useState("1");
   const [pathPrerequisiteId, setPathPrerequisiteId] = useState("");
   const [pathDiscipline, setPathDiscipline] = useState<FitnessDiscipline>("YOGA");
+  const [pathYogaSubModule, setPathYogaSubModule] = useState<YogaSubModule | null>("ASANA");
   const [pathStyle, setPathStyle] = useState("Classical Hatha");
   const [pathDifficulty, setPathDifficulty] = useState<FitnessDifficulty>("INTERMEDIATE");
   const [pathTitleEn, setPathTitleEn] = useState("");
@@ -82,11 +87,12 @@ export function AdminContentStudio({
 
   // ---------------- Lesson Form State ----------------
   const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
-  const [lessonPathId, setLessonPathId] = useState<string>(paths[0]?.id ?? "");
+  const [lessonPathId, setLessonPathId] = useState<string>("");
   const [lessonPrereqId, setLessonPrereqId] = useState<string>("");
   const [lessonRequiresPrereqMastery, setLessonRequiresPrereqMastery] = useState(false);
   const [lessonStepOrder, setLessonStepOrder] = useState("1");
   const [lessonDiscipline, setLessonDiscipline] = useState<FitnessDiscipline>("YOGA");
+  const [lessonYogaSubModule, setLessonYogaSubModule] = useState<YogaSubModule | null>("ASANA");
   const [lessonStyle, setLessonStyle] = useState("Classical Hatha");
   const [lessonCategory, setLessonCategory] = useState("Balance");
   const [lessonPracticeGroup, setLessonPracticeGroup] = useState<string>("Balancing Asanas");
@@ -148,11 +154,69 @@ export function AdminContentStudio({
     [lessonYoutubeInput],
   );
 
+  const compatibleLessonPaths = useMemo(
+    () =>
+      paths.filter((p) => {
+        if (p.discipline !== lessonDiscipline) return false;
+        if (lessonDiscipline === "CALISTHENICS") return p.yogaSubModule === null;
+        return p.yogaSubModule === (lessonYogaSubModule ?? "ASANA");
+      }),
+    [lessonDiscipline, lessonYogaSubModule, paths],
+  );
+
+  function handleLessonDisciplineChange(nextDiscipline: FitnessDiscipline) {
+    setLessonDiscipline(nextDiscipline);
+    if (nextDiscipline === "CALISTHENICS") {
+      setLessonYogaSubModule(null);
+      if (lessonPathId) {
+        const selectedPath = paths.find((p) => p.id === lessonPathId);
+        if (selectedPath && selectedPath.discipline !== "CALISTHENICS") {
+          setLessonPathId("");
+        }
+      }
+    } else {
+      const nextSub: YogaSubModule = lessonYogaSubModule ?? "ASANA";
+      setLessonYogaSubModule(nextSub);
+      if (lessonPathId) {
+        const selectedPath = paths.find((p) => p.id === lessonPathId);
+        if (
+          selectedPath &&
+          (selectedPath.discipline !== "YOGA" || selectedPath.yogaSubModule !== nextSub)
+        ) {
+          setLessonPathId("");
+        }
+      }
+    }
+  }
+
+  function handleLessonYogaSubModuleChange(nextSub: YogaSubModule) {
+    setLessonYogaSubModule(nextSub);
+    if (lessonPathId) {
+      const selectedPath = paths.find((p) => p.id === lessonPathId);
+      if (
+        selectedPath &&
+        (selectedPath.discipline !== "YOGA" || selectedPath.yogaSubModule !== nextSub)
+      ) {
+        setLessonPathId("");
+      }
+    }
+  }
+
+  function handlePathDisciplineChange(nextDiscipline: FitnessDiscipline) {
+    setPathDiscipline(nextDiscipline);
+    if (nextDiscipline === "CALISTHENICS") {
+      setPathYogaSubModule(null);
+    } else {
+      setPathYogaSubModule((prev) => prev ?? "ASANA");
+    }
+  }
+
   function resetPathForm() {
     setEditingPathId(null);
     setPathStageNumber("1");
     setPathPrerequisiteId("");
     setPathDiscipline("YOGA");
+    setPathYogaSubModule("ASANA");
     setPathStyle("Classical Hatha");
     setPathDifficulty("INTERMEDIATE");
     setPathTitleEn("");
@@ -168,7 +232,9 @@ export function AdminContentStudio({
 
   function prefillSampleLesson() {
     setEditingLessonId(null);
+    setLessonPathId("");
     setLessonDiscipline("YOGA");
+    setLessonYogaSubModule("ASANA");
     setLessonStyle("Classical Hatha");
     setLessonCategory("Balance");
     setLessonPracticeGroup("Balancing Asanas");
@@ -240,6 +306,9 @@ export function AdminContentStudio({
       setLessonRequiresPrereqMastery(detail.requiresMasteryOfPrerequisite);
       setLessonStepOrder(String(detail.stepOrder));
       setLessonDiscipline(detail.discipline);
+      setLessonYogaSubModule(
+        detail.discipline === "YOGA" ? (detail.yogaSubModule ?? "ASANA") : null,
+      );
       setLessonStyle(detail.style);
       setLessonCategory(detail.category);
       setLessonPracticeGroup(detail.practiceGroup);
@@ -329,6 +398,8 @@ export function AdminContentStudio({
         stageNumber: Number(pathStageNumber) || 1,
         prerequisitePathId: pathPrerequisiteId || null,
         discipline: pathDiscipline,
+        yogaSubModule:
+          pathDiscipline === "YOGA" ? (pathYogaSubModule ?? "ASANA") : null,
         style: pathStyle,
         difficulty: pathDifficulty,
         titleEn: pathTitleEn,
@@ -431,6 +502,8 @@ export function AdminContentStudio({
         requiresMasteryOfPrerequisite: lessonRequiresPrereqMastery,
         stepOrder: Number(lessonStepOrder),
         discipline: lessonDiscipline,
+        yogaSubModule:
+          lessonDiscipline === "YOGA" ? (lessonYogaSubModule ?? "ASANA") : null,
         style: lessonStyle,
         category: lessonCategory,
         practiceGroup: lessonPracticeGroup,
@@ -587,13 +660,20 @@ export function AdminContentStudio({
               </div>
             </div>
 
-            {/* Sub-Module, Style, Category, Difficulty */}
-            <div className="grid gap-3 sm:grid-cols-4">
+            {/* Discipline, Conditional Yoga Sub-Module, Style, Category, Difficulty */}
+            <div
+              className={`grid gap-3 ${
+                lessonDiscipline === "YOGA" ? "sm:grid-cols-5" : "sm:grid-cols-4"
+              }`}
+            >
               <div>
-                <label className={LABEL_CLASS}>Sub-Module</label>
+                <label className={LABEL_CLASS}>Discipline</label>
                 <select
+                  data-testid="admin-lesson-discipline-select"
                   value={lessonDiscipline}
-                  onChange={(e) => setLessonDiscipline(e.target.value as FitnessDiscipline)}
+                  onChange={(e) =>
+                    handleLessonDisciplineChange(e.target.value as FitnessDiscipline)
+                  }
                   className={INPUT_CLASS}
                 >
                   {FITNESS_DISCIPLINES.map((d) => (
@@ -603,6 +683,28 @@ export function AdminContentStudio({
                   ))}
                 </select>
               </div>
+
+              {lessonDiscipline === "YOGA" && (
+                <div>
+                  <label className={LABEL_CLASS}>Yoga Sub-Module *</label>
+                  <select
+                    required
+                    data-testid="admin-lesson-yoga-submodule-select"
+                    value={lessonYogaSubModule ?? "ASANA"}
+                    onChange={(e) =>
+                      handleLessonYogaSubModuleChange(e.target.value as YogaSubModule)
+                    }
+                    className={INPUT_CLASS}
+                  >
+                    {YOGA_SUB_MODULES.map((sub) => (
+                      <option key={sub} value={sub}>
+                        {YOGA_SUBMODULE_CATALOG[sub].titleEn}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div>
                 <label className={LABEL_CLASS}>Style</label>
                 <input
@@ -681,16 +783,16 @@ export function AdminContentStudio({
             {/* Progression Path, Step Order, Duration */}
             <div className="grid gap-3 sm:grid-cols-4">
               <div className="sm:col-span-2">
-                <label className={LABEL_CLASS}>Curriculum Stage / Path (optional)</label>
+                <label className={LABEL_CLASS}>Guided Program / Path (optional)</label>
                 <select
                   value={lessonPathId}
                   onChange={(e) => setLessonPathId(e.target.value)}
                   className={INPUT_CLASS}
                 >
                   <option value="">— Standalone Studio Session —</option>
-                  {paths.map((p) => (
+                  {compatibleLessonPaths.map((p) => (
                     <option key={p.id} value={p.id}>
-                      [Stage {p.stageNumber} • {p.discipline}] {p.titleEn}
+                      [{formatFitnessHierarchyBreadcrumb(p, "en")}] {p.titleEn}
                     </option>
                   ))}
                 </select>
@@ -735,8 +837,8 @@ export function AdminContentStudio({
                     .filter((item) => item.id !== editingLessonId)
                     .map((item) => (
                       <option key={item.id} value={item.id}>
-                        {item.pathStageNumber ? `S${item.pathStageNumber}` : item.discipline} • Step{" "}
-                        {item.stepOrder}: {item.titleEn}
+                        {formatFitnessHierarchyBreadcrumb(item, "en")} • Step {item.stepOrder}:{" "}
+                        {item.titleEn}
                       </option>
                     ))}
                 </select>
@@ -871,7 +973,7 @@ export function AdminContentStudio({
                               : "border-stone-300 bg-white text-stone-600 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-400"
                           }`}
                         >
-                          [{item.discipline}] {item.titleEn}
+                          [{formatFitnessHierarchyBreadcrumb(item, "en")}] {item.titleEn}
                         </button>
                       );
                     })}
@@ -1279,8 +1381,7 @@ export function AdminContentStudio({
                     <div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono text-[10px] text-amber-800 dark:text-amber-300">
-                          {item.pathStageNumber ? `Stage ${item.pathStageNumber} • ` : ""}
-                          {item.discipline} • Step {item.stepOrder}
+                          {formatFitnessHierarchyBreadcrumb(item, "en")} • Step {item.stepOrder}
                         </span>
                         <span
                           className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
@@ -1358,9 +1459,13 @@ export function AdminContentStudio({
               )}
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-5">
+            <div
+              className={`grid gap-3 ${
+                pathDiscipline === "YOGA" ? "sm:grid-cols-6" : "sm:grid-cols-5"
+              }`}
+            >
               <div>
-                <label className={LABEL_CLASS}>Stage #</label>
+                <label className={LABEL_CLASS}>Order #</label>
                 <input
                   type="number"
                   min={1}
@@ -1372,10 +1477,13 @@ export function AdminContentStudio({
                 />
               </div>
               <div>
-                <label className={LABEL_CLASS}>Sub-Module</label>
+                <label className={LABEL_CLASS}>Discipline</label>
                 <select
+                  data-testid="admin-path-discipline-select"
                   value={pathDiscipline}
-                  onChange={(e) => setPathDiscipline(e.target.value as FitnessDiscipline)}
+                  onChange={(e) =>
+                    handlePathDisciplineChange(e.target.value as FitnessDiscipline)
+                  }
                   className={INPUT_CLASS}
                 >
                   {FITNESS_DISCIPLINES.map((d) => (
@@ -1385,6 +1493,26 @@ export function AdminContentStudio({
                   ))}
                 </select>
               </div>
+              {pathDiscipline === "YOGA" && (
+                <div>
+                  <label className={LABEL_CLASS}>Yoga Sub-Module *</label>
+                  <select
+                    required
+                    data-testid="admin-path-yoga-submodule-select"
+                    value={pathYogaSubModule ?? "ASANA"}
+                    onChange={(e) =>
+                      setPathYogaSubModule(e.target.value as YogaSubModule)
+                    }
+                    className={INPUT_CLASS}
+                  >
+                    {YOGA_SUB_MODULES.map((sub) => (
+                      <option key={sub} value={sub}>
+                        {YOGA_SUBMODULE_CATALOG[sub].titleEn}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div>
                 <label className={LABEL_CLASS}>Style</label>
                 <input
@@ -1550,7 +1678,7 @@ export function AdminContentStudio({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[11px] text-amber-800 dark:text-amber-300">
-                    Stage {p.stageNumber} • {p.discipline} • {p.lessonCount} steps
+                    {formatFitnessHierarchyBreadcrumb(p, "en")} • {p.lessonCount} steps
                   </span>
                   <span
                     className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
@@ -1576,6 +1704,9 @@ export function AdminContentStudio({
                         setPathStageNumber(String(p.stageNumber));
                         setPathPrerequisiteId(p.prerequisitePathId ?? "");
                         setPathDiscipline(p.discipline);
+                        setPathYogaSubModule(
+                          p.discipline === "YOGA" ? (p.yogaSubModule ?? "ASANA") : null,
+                        );
                         setPathStyle(p.style);
                         setPathDifficulty(p.difficulty);
                         setPathTitleEn(p.titleEn);

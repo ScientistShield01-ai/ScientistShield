@@ -37,38 +37,28 @@ const ROLE_IDS = {
 } as const;
 
 const FITNESS_PATH_IDS = {
-  STAGE_1_SUBTLE_PM1: "00000000-0000-4000-8000-000000003001",
-  STAGE_2_CORE_NAMASKARAS: "00000000-0000-4000-8000-000000003002",
-  STAGE_3_PRANIC_PURIFICATION: "00000000-0000-4000-8000-000000003003",
-  STAGE_4_INTERMEDIATE_LEVERS_INVERSIONS: "00000000-0000-4000-8000-000000003004",
-  STAGE_5_BANDHAS_KUMBHAKA_MUDRAS: "00000000-0000-4000-8000-000000003005",
-  STAGE_6_ADVANCED_MASTERY_SEALS: "00000000-0000-4000-8000-000000003006",
+  YOGA_ASANA_BEGINNER: "00000000-0000-4000-8000-000000004001",
+  YOGA_ASANA_INTERMEDIATE: "00000000-0000-4000-8000-000000004002",
+  YOGA_ASANA_ADVANCED: "00000000-0000-4000-8000-000000004003",
+  YOGA_PRANAYAMA: "00000000-0000-4000-8000-000000004004",
+  YOGA_BANDHA: "00000000-0000-4000-8000-000000004005",
+  YOGA_MUDRA: "00000000-0000-4000-8000-000000004006",
+  YOGA_MEDITATION: "00000000-0000-4000-8000-000000004007",
   CALISTHENICS_SKILL_TREE: "00000000-0000-4000-8000-000000002002",
 } as const;
 
 const FITNESS_LESSON_IDS = {
-  // Stage 1 (4 steps)
+  // YOGA -> ASANA -> BEGINNER (8 steps)
   S1_STEP1_PM1: "00000000-0000-4000-8000-000000003101",
   S1_STEP2_EYE_YOGA: "00000000-0000-4000-8000-000000003102",
   S1_STEP3_SHAVASANA: "00000000-0000-4000-8000-000000003103",
-  S1_STEP4_YOGIC_BREATH: "00000000-0000-4000-8000-000000003104",
-
-  // Stage 2 (6 steps)
   S2_STEP1_PM2: "00000000-0000-4000-8000-000000003201",
   S2_STEP2_PM3_SHAKTI_BANDHA: "00000000-0000-4000-8000-000000003202",
   S2_STEP3_VAJRASANA_GROUP: "00000000-0000-4000-8000-000000003203",
   S2_STEP4_STANDING_ASANAS: "00000000-0000-4000-8000-000000003204",
   S2_STEP5_NAMASKARAS: "00000000-0000-4000-8000-000000003205",
-  S2_STEP6_MEDITATION_SEATS: "00000000-0000-4000-8000-000000003206",
 
-  // Stage 3 (5 steps)
-  S3_STEP1_NADI_SHODHANA_1_2: "00000000-0000-4000-8000-000000003301",
-  S3_STEP2_SHEETALI_BHRAMARI: "00000000-0000-4000-8000-000000003302",
-  S3_STEP3_UJJAYI_1: "00000000-0000-4000-8000-000000003303",
-  S3_STEP4_TRATAKA_JALA_NETI: "00000000-0000-4000-8000-000000003304",
-  S3_STEP5_PRATYAHARA_MUDRAS: "00000000-0000-4000-8000-000000003305",
-
-  // Stage 4 (6 steps)
+  // YOGA -> ASANA -> INTERMEDIATE (6 steps)
   S4_STEP1_PADMASANA_LEVERS: "00000000-0000-4000-8000-000000003401",
   S4_STEP2_SPINAL_TWISTS: "00000000-0000-4000-8000-000000003402",
   S4_STEP3_VIPAREETA_KARANI: "00000000-0000-4000-8000-000000003403",
@@ -76,20 +66,35 @@ const FITNESS_LESSON_IDS = {
   S4_STEP5_SALAMBA_SIRSHASANA: "00000000-0000-4000-8000-000000003405",
   S4_STEP6_BAKASANA_SANTOLANASANA: "00000000-0000-4000-8000-000000003406",
 
-  // Stage 5 (5 steps)
+  // YOGA -> ASANA -> ADVANCED (2 steps)
+  S6_STEP1_CHAKRASANA_HANUMANASANA: "00000000-0000-4000-8000-000000003601",
+  S6_STEP2_MAYURASANA_VRISCHIKASANA: "00000000-0000-4000-8000-000000003602",
+
+  // YOGA -> PRANAYAMA (5 steps)
+  S1_STEP4_YOGIC_BREATH: "00000000-0000-4000-8000-000000003104",
+  S3_STEP1_NADI_SHODHANA_1_2: "00000000-0000-4000-8000-000000003301",
+  S3_STEP2_SHEETALI_BHRAMARI: "00000000-0000-4000-8000-000000003302",
+  S3_STEP3_UJJAYI_1: "00000000-0000-4000-8000-000000003303",
+  S5_STEP4_KUMBHAKA_PRANAYAMA: "00000000-0000-4000-8000-000000003504",
+
+  // YOGA -> BANDHA (3 steps)
   S5_STEP1_JALANDHARA_MOOLA: "00000000-0000-4000-8000-000000003501",
   S5_STEP2_UDDIYANA_AGNISARA: "00000000-0000-4000-8000-000000003502",
   S5_STEP3_MAHA_BANDHA: "00000000-0000-4000-8000-000000003503",
-  S5_STEP4_KUMBHAKA_PRANAYAMA: "00000000-0000-4000-8000-000000003504",
-  S5_STEP5_MANA_KAYA_MUDRAS: "00000000-0000-4000-8000-000000003505",
 
-  // Stage 6 (4 steps)
-  S6_STEP1_CHAKRASANA_HANUMANASANA: "00000000-0000-4000-8000-000000003601",
-  S6_STEP2_MAYURASANA_VRISCHIKASANA: "00000000-0000-4000-8000-000000003602",
+  // YOGA -> MUDRA (4 steps)
+  S2_STEP6_MEDITATION_SEATS: "00000000-0000-4000-8000-000000003206",
+  S3_STEP5_PRATYAHARA_MUDRAS: "00000000-0000-4000-8000-000000003305",
+  S5_STEP5_MANA_KAYA_MUDRAS: "00000000-0000-4000-8000-000000003505",
   S6_STEP3_MAHA_MUDRA_SEALS: "00000000-0000-4000-8000-000000003603",
+
+  // YOGA -> MEDITATION (4 steps)
+  S3_STEP4_TRATAKA_JALA_NETI: "00000000-0000-4000-8000-000000003304",
+  MED_STEP2_PRATYAHARA_STILLNESS: "00000000-0000-4000-8000-000000003701",
+  MED_STEP3_SOHAM_CHAKRA_DHYANA: "00000000-0000-4000-8000-000000003702",
   S6_STEP4_SHATKARMA_THEORY: "00000000-0000-4000-8000-000000003604",
 
-  // Calisthenics Skill Tree (4 steps)
+  // CALISTHENICS (`yogaSubModule: null`) (4 steps)
   CALI_STEP_1_HOLLOW: "00000000-0000-4000-8000-000000002201",
   CALI_STEP_2_PIKE: "00000000-0000-4000-8000-000000002202",
   CALI_STEP_3_WALL_HS: "00000000-0000-4000-8000-000000002203",
@@ -191,7 +196,8 @@ interface SeedLessonDefinition {
   requiresMasteryOfPrerequisite: boolean;
   stepOrder: number;
   slug: string;
-  discipline: "YOGA" | "CALISTHENICS" | "MEDITATION";
+  discipline: "YOGA" | "CALISTHENICS";
+  yogaSubModule: "ASANA" | "PRANAYAMA" | "BANDHA" | "MUDRA" | "MEDITATION" | null;
   style: string;
   category: string;
   practiceGroup: string;
@@ -449,9 +455,11 @@ async function main(): Promise<void> {
       });
     }
 
-    // 7. Seed `fitness` schema — Verified 6-Stage Classical Hatha & Tantric Yoga Curriculum + Calisthenics
+    // 7. Seed `fitness` schema — Hierarchical Sub-Modules:
+    //    - YOGA -> ASANA (BEGINNER, INTERMEDIATE, ADVANCED), PRANAYAMA, BANDHA, MUDRA, MEDITATION
+    //    - CALISTHENICS (`yogaSubModule: null`)
     console.log(
-      "Seeding `fitness` schema (6-Stage Classical Hatha & Tantric Yoga Curriculum + Calisthenics Skill Tree)...",
+      "Seeding `fitness` schema (Hierarchical Yoga Branches + Peer Calisthenics Skill Tree)...",
     );
 
     const activeGlobalPathIds = Object.values(FITNESS_PATH_IDS);
@@ -473,112 +481,46 @@ async function main(): Promise<void> {
 
     const globalPathsSeed = [
       {
-        id: FITNESS_PATH_IDS.STAGE_1_SUBTLE_PM1,
+        id: FITNESS_PATH_IDS.YOGA_ASANA_BEGINNER,
         tenantId: null,
         stageNumber: 1,
         prerequisitePathId: null,
-        slug: "stage-1-subtle-body-pawanmuktasana-part-1-and-relaxation",
+        slug: "yoga-asana-beginner-pawanmuktasana-relaxation-standing-namaskaras",
         discipline: "YOGA" as const,
+        yogaSubModule: "ASANA" as const,
         style: "Classical Hatha",
         difficulty: "BEGINNER" as const,
-        titleEn: "Stage 1: Subtle Body, Pawanmuktasana Part 1 & Relaxation",
-        titleHi: "चरण 1: सूक्ष्म शरीर, पवनमुक्तासन भाग-1 एवं योगिक विश्राम",
+        titleEn:
+          "Asana Beginner: Pawanmuktasana (Parts 1–3), Relaxation, Vajrasana, Standing & Namaskaras",
+        titleHi:
+          "आसन प्रारंभिक: पवनमुक्तासन (भाग 1–3), विश्राम, वज्रासन, खड़े आसन एवं सूर्य-चंद्र नमस्कार",
         descriptionEn:
-          "Awaken peripheral joints, release synovial stiffness, soothe ocular tension, establish conscious neuromuscular relaxation, and unify abdominal-thoracic-clavicular breathing.",
+          "Awaken peripheral joints and ocular calm, establish conscious Shavasana relaxation, kindle digestive and pelvic prana through Pawanmuktasana Parts 1–3, and ground Vajrasana, standing postures, and Surya/Chandra Namaskara.",
         descriptionHi:
-          "पैर की उंगलियों से ग्रीवा तक सूक्ष्म संधि जागरण, नेत्र विश्राम, शवासन की चेतन शिथिलता और पूर्ण योगिक श्वसन द्वारा आगे की समस्त साधना की आधारशिला।",
+          "पवनमुक्तासन भाग 1–3 से संधि व उदर-श्रोणि प्राण जागरण, नेत्र व्यायाम, शवासन विश्राम, वज्रासन, खड़े आसन और सूर्य-चंद्र नमस्कार की संपूर्ण प्रारंभिक आसन आधारशिला।",
         pedagogicalFocusEn:
-          "Joint lubrication (anti-rheumatic synovial awakening), parasympathetic down-regulation, and three-lobe respiratory awareness before loading the spine.",
+          "Anti-rheumatic joint lubrication, visceral peristalsis, neuromuscular unlocking (Shakti Bandha), three-plane spinal grounding, and solar-lunar dynamic flow.",
         pedagogicalFocusHi:
-          "मेरुदंड पर भार डालने से पूर्व संधियों की जकड़न दूर करना, तंत्रिका तंत्र को शांत करना और त्रि-स्तरीय पूर्ण योगिक श्वास स्थापित करना।",
+          "संधि स्नेहन, जठराग्नि संवर्धन, शक्ति बंध ग्रंथि उन्मोचन और सूर्य-चंद्र गत्यात्मक समन्वय।",
         coverImageUrl: null,
-        estimatedWeeks: 4,
+        estimatedWeeks: 6,
         isPublished: true,
         createdAt: new Date("2026-01-01T00:01:00.000Z"),
       },
       {
-        id: FITNESS_PATH_IDS.STAGE_2_CORE_NAMASKARAS,
+        id: FITNESS_PATH_IDS.YOGA_ASANA_INTERMEDIATE,
         tenantId: null,
         stageNumber: 2,
-        prerequisitePathId: FITNESS_PATH_IDS.STAGE_1_SUBTLE_PM1,
-        slug: "stage-2-core-prana-pm-2-3-seated-stability-and-namaskaras",
+        prerequisitePathId: FITNESS_PATH_IDS.YOGA_ASANA_BEGINNER,
+        slug: "yoga-asana-intermediate-levers-twists-inversions-balances",
         discipline: "YOGA" as const,
-        style: "Classical Hatha",
-        difficulty: "BEGINNER" as const,
-        titleEn: "Stage 2: Core Prana (PM 2 & 3), Seated Stability & Namaskaras",
-        titleHi: "चरण 2: उदर प्राण (पवनमुक्तासन 2-3), स्थिर आसन एवं सूर्य-चंद्र नमस्कार",
-        descriptionEn:
-          "Kindle digestive agni, clear pelvic and thoracic energy knots (Shakti Bandha), stabilize Vajrasana and standing postures, integrate Surya & Chandra Namaskara, and prepare steady Dhyana seats.",
-        descriptionHi:
-          "पाचन अग्नि का जागरण, शक्ति बंध आसनों से ऊर्जा अवरोधों की मुक्ति, वज्रासन व खड़े आसन, सूर्य-चंद्र नमस्कार और स्थिर ध्यान आसनों का समन्वित अभ्यास।",
-        pedagogicalFocusEn:
-          "Visceral peristalsis, pelvic-thoracic neuromuscular unlocking, solar-lunar dynamic flow, and pain-free cross-legged seated stillness.",
-        pedagogicalFocusHi:
-          "जठराग्नि संवर्धन, श्रोणि व वक्षीय ग्रंथियों का उन्मोचन, सूर्य-चंद्र प्राण संतुलन तथा ध्यान हेतु निश्चल बैठक की तैयारी।",
-        coverImageUrl: null,
-        estimatedWeeks: 6,
-        isPublished: true,
-        createdAt: new Date("2026-01-01T00:02:00.000Z"),
-      },
-      {
-        id: FITNESS_PATH_IDS.CALISTHENICS_SKILL_TREE,
-        tenantId: null,
-        stageNumber: 2,
-        prerequisitePathId: null,
-        slug: "calisthenics-skill-tree-scapular-foundation-to-handstand",
-        discipline: "CALISTHENICS" as const,
-        style: "Bodyweight Skill",
-        difficulty: "INTERMEDIATE" as const,
-        titleEn: "Calisthenics Skill Tree: Scapular Foundation to Freestanding Handstand",
-        titleHi: "कैलिस्थेनिक्स कौशल वृक्ष: स्कैपुला आधार से फ्रीस्टैंडिंग हैंडस्टैंड तक",
-        descriptionEn:
-          "Progressive straight-arm scapular protraction, hollow-body core bracing, elevated overhead pike pressing, chest-to-wall stacking, and freestanding fingertip balance—cross-linked with Hatha balances and inversions.",
-        descriptionHi:
-          "स्कैपुलर नियंत्रण, हॉलो बॉडी कोर तनाव, एलिवेटेड पाइक पुश-अप्स और चेस्ट-टू-वॉल संरेखण से स्वतंत्र हैंडस्टैंड तक—हठ योग संतुलन आसनों के साथ द्विदिश समन्वय।",
-        pedagogicalFocusEn:
-          "Straight-arm scapular elevation, posterior pelvic tilt under load, vertical overhead pushing mechanics, and cambered fingertip proprioception.",
-        pedagogicalFocusHi:
-          "सीधी भुजाओं से स्कैपुला उत्थान, हॉलो-बॉडी संरेखण, ऊर्ध्वाधर पुशिंग शक्ति और उंगलियों के सूक्ष्म दबाव से मुक्त संतुलन।",
-        coverImageUrl: null,
-        estimatedWeeks: 8,
-        isPublished: true,
-        createdAt: new Date("2026-01-01T00:02:30.000Z"),
-      },
-      {
-        id: FITNESS_PATH_IDS.STAGE_3_PRANIC_PURIFICATION,
-        tenantId: null,
-        stageNumber: 3,
-        prerequisitePathId: FITNESS_PATH_IDS.STAGE_2_CORE_NAMASKARAS,
-        slug: "stage-3-pranic-purification-tranquilizing-breath-and-pratyahara",
-        discipline: "MEDITATION" as const,
-        style: "Pranayama & Pratyahara",
-        difficulty: "BEGINNER" as const,
-        titleEn: "Stage 3: Pranic Purification, Tranquilizing Breath & Pratyahara",
-        titleHi: "चरण 3: नाड़ी शुद्धि, प्रशांतकारी प्राणायाम एवं प्रत्याहार मुद्राएँ",
-        descriptionEn:
-          "Purify Ida and Pingala nadis without premature breath retention, pacify autonomic heat via Sheetali/Bhramari and Ujjayi, practice gentle Trataka & Jala Neti hygiene, and withdraw sensory distraction.",
-        descriptionHi:
-          "कुंभक से पूर्व नाड़ी शोधन द्वारा इड़ा-पिंगला समता, शीतली-भ्रामरी व उज्जायी से स्वायत्त शांति, त्राटक व जल नेति स्वच्छता तथा षण्मुखी प्रत्याहार साधना।",
-        pedagogicalFocusEn:
-          "Zero-retention Nadi purification, vagal acoustic resonance, upper-airway and ocular hygiene, and sensory withdrawal (Pratyahara).",
-        pedagogicalFocusHi:
-          "बिना श्वास रोके नाड़ी शोधन, ध्वनि एवं शीतल प्राणायाम से तंत्रिका प्रशमन, नेत्र-नासिका शुद्धि और इंद्रिय प्रत्याहार।",
-        coverImageUrl: null,
-        estimatedWeeks: 4,
-        isPublished: true,
-        createdAt: new Date("2026-01-01T00:03:00.000Z"),
-      },
-      {
-        id: FITNESS_PATH_IDS.STAGE_4_INTERMEDIATE_LEVERS_INVERSIONS,
-        tenantId: null,
-        stageNumber: 4,
-        prerequisitePathId: FITNESS_PATH_IDS.STAGE_2_CORE_NAMASKARAS,
-        slug: "stage-4-intermediate-spinal-levers-twists-inversions-and-balances",
-        discipline: "YOGA" as const,
+        yogaSubModule: "ASANA" as const,
         style: "Classical Hatha",
         difficulty: "INTERMEDIATE" as const,
-        titleEn: "Stage 4: Intermediate Spinal Levers, Twists, Inversions & Balances",
-        titleHi: "चरण 4: मध्यम मेरुदंड लीवर, मत्स्येंद्र वक्रता, विपरीत आसन एवं संतुलन",
+        titleEn:
+          "Asana Intermediate: Padmasana Levers, Twists, Inversions (Sarvangasana to Sirshasana) & Balances",
+        titleHi:
+          "आसन मध्यम: पद्मासन मेरु लीवर, मत्स्येंद्र वक्रता, विपरीत आसन (सर्वांगासन से शीर्षासन) एवं संतुलन",
         descriptionEn:
           "Master classical forward/backward spinal levers, rotational twists, progressive inversions from Vipareeta Karani and Sarvangasana to prerequisite-gated Salamba Sirshasana, and Hatha arm balances.",
         descriptionHi:
@@ -590,55 +532,161 @@ async function main(): Promise<void> {
         coverImageUrl: null,
         estimatedWeeks: 8,
         isPublished: true,
+        createdAt: new Date("2026-01-01T00:02:00.000Z"),
+      },
+      {
+        id: FITNESS_PATH_IDS.YOGA_ASANA_ADVANCED,
+        tenantId: null,
+        stageNumber: 3,
+        prerequisitePathId: FITNESS_PATH_IDS.YOGA_ASANA_INTERMEDIATE,
+        slug: "yoga-asana-advanced-full-spinal-mastery-arm-inversion-levers",
+        discipline: "YOGA" as const,
+        yogaSubModule: "ASANA" as const,
+        style: "Classical Hatha",
+        difficulty: "ADVANCED" as const,
+        titleEn:
+          "Asana Advanced: Full Spinal Mastery & Arm/Inversion Levers (Chakrasana to Mayurasana & Vrischikasana)",
+        titleHi:
+          "आसन उच्च: पूर्ण मेरु विस्तार एवं उच्च बाहु/विपरीत लीवर (चक्रासन से मयूरासन व वृश्चिकासन)",
+        descriptionEn:
+          "Culminate physical Hatha posture mastery through full-arc Chakrasana, Poorna Dhanurasana, Hanumanasana sagittal splits, L-sit Brahmacharyasana, Peacock Mayurasana, Astavakrasana, and forearm Vrischikasana.",
+        descriptionHi:
+          "चक्रासन, पूर्ण धनुरासन एवं हनुमानासन के पूर्ण विस्तार से लेकर ब्रह्मचर्यासन, मयूरासन, अष्टावक्रासन एवं वृश्चिकासन की उच्च आसन सिद्धि।",
+        pedagogicalFocusEn:
+          "Full-range thoracic spinal extension, sagittal pelvic symmetry, and prerequisite-gated straight/bent-arm high-leverage balances.",
+        pedagogicalFocusHi:
+          "पूर्ण वक्षीय मेरु विस्तार, सममित श्रोणि लचीलापन तथा बकासन-आधारित उच्च बाहु एवं अग्रबाहु संतुलन।",
+        coverImageUrl: null,
+        estimatedWeeks: 10,
+        isPublished: true,
+        createdAt: new Date("2026-01-01T00:03:00.000Z"),
+      },
+      {
+        id: FITNESS_PATH_IDS.YOGA_PRANAYAMA,
+        tenantId: null,
+        stageNumber: 4,
+        prerequisitePathId: FITNESS_PATH_IDS.YOGA_ASANA_BEGINNER,
+        slug: "yoga-pranayama-breath-mechanics-nadi-shodhana-kumbhaka",
+        discipline: "YOGA" as const,
+        yogaSubModule: "PRANAYAMA" as const,
+        style: "Classical & Tantric Pranayama",
+        difficulty: "INTERMEDIATE" as const,
+        titleEn:
+          "Pranayama: Breath Mechanics, Nadi Shodhana, Cooling/Acoustic Breaths & Kumbhaka",
+        titleHi:
+          "प्राणायाम: श्वसन यांत्रिकी, नाड़ी शोधन, शीतल/नाद प्राणायाम एवं बंध-आधारित कुंभक",
+        descriptionEn:
+          "Unify three-lobe Full Yogic Breathing, purify Ida and Pingala nadis via zero-retention Nadi Shodhana, pacify autonomic heat via Sheetali/Bhramari/Ujjayi, and unlock Maha-Bandha-gated Kumbhaka, Bhastrika, and Kapalbhati.",
+        descriptionHi:
+          "पूर्ण योगिक श्वसन से आरंभ कर कुंभक-रहित नाड़ी शोधन, शीतली-भ्रामरी व उज्जायी प्रशमन तथा महाबंध सिद्धि के पश्चात सहित कुंभक, भस्त्रिका एवं कपालभाति।",
+        pedagogicalFocusEn:
+          "Diaphragmatic-thoracic-clavicular wave integration, Nadi purification, vagal acoustic resonance, and cross-branch Maha-Bandha-protected Kumbhaka retention.",
+        pedagogicalFocusHi:
+          "त्रि-स्तरीय श्वसन तरंग, इड़ा-पिंगला समता, ध्वनि प्रशमन और महाबंध द्वारा सुरक्षित अंतर्कुंभक/बहिर्कुंभक।",
+        coverImageUrl: null,
+        estimatedWeeks: 8,
+        isPublished: true,
         createdAt: new Date("2026-01-01T00:04:00.000Z"),
       },
       {
-        id: FITNESS_PATH_IDS.STAGE_5_BANDHAS_KUMBHAKA_MUDRAS,
+        id: FITNESS_PATH_IDS.YOGA_BANDHA,
         tenantId: null,
         stageNumber: 5,
-        prerequisitePathId: FITNESS_PATH_IDS.STAGE_3_PRANIC_PURIFICATION,
-        slug: "stage-5-psychic-locks-bandhas-kumbhaka-and-mana-kaya-mudras",
-        discipline: "MEDITATION" as const,
-        style: "Tantric Pranayama & Mudra",
+        prerequisitePathId: FITNESS_PATH_IDS.YOGA_PRANAYAMA,
+        slug: "yoga-bandha-jalandhara-moola-uddiyana-maha-bandha",
+        discipline: "YOGA" as const,
+        yogaSubModule: "BANDHA" as const,
+        style: "Hatha & Tantric Bandha",
         difficulty: "INTERMEDIATE" as const,
-        titleEn: "Stage 5: The Psychic Locks (Bandhas), Kumbhaka & Mana/Kaya Mudras",
-        titleHi: "चरण 5: त्रय बंध (जालंधर, मूल, उड्डीयान), कुंभक प्राणायाम एवं मन-काया मुद्राएँ",
+        titleEn: "Bandha: Jalandhara, Moola, Uddiyana & Maha Bandha",
+        titleHi: "बंध: जालंधर, मूल, उड्डीयान एवं महाबंध",
         descriptionEn:
-          "Master Jalandhara, Moola, Uddiyana, and Maha Bandha individually to untie the three psychic Granthis before unlocking Bandha-gated Kumbhaka retention, Bhastrika, Kapalbhati, and Mana/Kaya Mudras.",
+          "Isolate Jalandhara throat seal, Moola perineal root contraction, and empty-stomach Uddiyana thoracic vacuum individually before uniting all three in Maha Bandha—the master lock that unlocks Kumbhaka and Maha Mudra.",
         descriptionHi:
-          "कुंभक प्राणायाम से पूर्व जालंधर, मूल व उड्डीयान बंध तथा महाबंध की अनिवार्य सिद्धि—तत्पश्चात सहित कुंभक, भस्त्रिका, कपालभाति और शाम्भवी-खेचरी मुद्राएँ।",
+          "जालंधर, मूल व खाली पेट उड्डीयान बंध की पृथक दक्षता के पश्चात महाबंध (त्रय बंध) की सिद्धि—जो प्राणायाम में कुंभक और मुद्रा शाखा में महामुद्रा का द्वार खोलती है।",
         pedagogicalFocusEn:
-          "Strict classical safety gate: individual Bandhas and Maha Bandha must be mastered prior to internal/external Kumbhaka retention.",
+          "Carotid baroreceptor protection, sub-atmospheric diaphragmatic vacuum, Brahma/Vishnu/Rudra Granthi release, and cross-branch prerequisite mastery.",
         pedagogicalFocusHi:
-          "शास्त्रीय सुरक्षा विधान: अंतर्कुंभक व बहिर्कुंभक के अभ्यास से पूर्व तीनों बंधों एवं महाबंध पर पूर्ण नियंत्रण अनिवार्य है।",
+          "रक्तचाप संवेदक सुरक्षा, वक्षीय निर्वात नियंत्रण, त्रि-ग्रंथि भेदन एवं कुंभक-महामुद्रा हेतु अनिवार्य पूर्व-सिद्धि।",
         coverImageUrl: null,
-        estimatedWeeks: 8,
+        estimatedWeeks: 6,
         isPublished: true,
         createdAt: new Date("2026-01-01T00:05:00.000Z"),
       },
       {
-        id: FITNESS_PATH_IDS.STAGE_6_ADVANCED_MASTERY_SEALS,
+        id: FITNESS_PATH_IDS.YOGA_MUDRA,
         tenantId: null,
         stageNumber: 6,
-        prerequisitePathId: FITNESS_PATH_IDS.STAGE_4_INTERMEDIATE_LEVERS_INVERSIONS,
-        slug: "stage-6-advanced-hatha-mastery-and-maha-mudra-seals",
+        prerequisitePathId: FITNESS_PATH_IDS.YOGA_BANDHA,
+        slug: "yoga-mudra-hasta-pratyahara-gate-mana-kaya-maha-mudras",
         discipline: "YOGA" as const,
-        style: "Classical Hatha & Tantra",
-        difficulty: "ADVANCED" as const,
-        titleEn: "Stage 6: Advanced Hatha Mastery & Maha Mudra Seals",
-        titleHi: "चरण 6: उच्च हठ सिद्धि, मयूरासन-वृश्चिकासन एवं महामुद्रा-षट्कर्म अध्ययन",
+        yogaSubModule: "MUDRA" as const,
+        style: "Hatha & Tantric Mudra",
+        difficulty: "INTERMEDIATE" as const,
+        titleEn: "Mudra: Hasta, Pratyahara Gate, Mana, Kaya & Maha Mudras",
+        titleHi: "मुद्रा: हस्त, प्रत्याहार द्वार, मन, काया एवं महामुद्राएँ",
         descriptionEn:
-          "Culminate physical mastery in Chakrasana, Hanumanasana, Mayurasana, and Vrischikasana, seal prana along Sushumna via Maha Mudra/Bheda/Vedha, and study invasive classical Shatkarmas strictly as theoretical reference.",
+          "Establish steady Dhyana seats with Chin/Jnana Hasta Mudras, seal sensory gates in Hridaya & Shanmukhi Mudra, direct subtle currents via Shambhavi/Khechari/Prana Mudra, and culminate in Maha-Bandha-gated Maha Mudra, Bheda & Vedha.",
         descriptionHi:
-          "चक्रासन, हनुमानासन, मयूरासन व वृश्चिकासन की उच्च शारीरिक सिद्धि, महामुद्रा-महावेध द्वारा सुषुम्ना प्राण जागरण तथा धौति-नौलि-बस्ति का शास्त्रीय सैद्धांतिक अध्ययन।",
+          "ध्यान आसनों के साथ चिन्-ज्ञान हस्त मुद्राएँ, हृदय व षण्मुखी प्रत्याहार मुद्रा, शाम्भवी-खेचरी-प्राण मुद्रा तथा महाबंध-आधारित महामुद्रा, महाभेद व महावेध।",
         pedagogicalFocusEn:
-          "Full-range spinal extension, straight/bent-arm high-leverage balances, integrated Bandha-Mudra seals, and guru-supervised Shatkarma theory.",
+          "Peripheral pranic circuit sealing, cranial sensory withdrawal, neuromuscular drishti/palate locks, and integrated Sushumna seals.",
         pedagogicalFocusHi:
-          "पूर्ण मेरु विस्तार, उच्च बाहु-संतुलन, बंध-आधारित महामुद्राएँ और प्रत्यक्ष गुरु-निर्देशित षट्कर्मों का सुरक्षित सैद्धांतिक विवेचन।",
+          "बाह्य प्राण क्षरण रोकना, इंद्रिय प्रत्याहार, भ्रूमध्य-खेचरी संयम और सुषुम्ना प्राण उत्थान।",
         coverImageUrl: null,
-        estimatedWeeks: 12,
+        estimatedWeeks: 8,
         isPublished: true,
         createdAt: new Date("2026-01-01T00:06:00.000Z"),
+      },
+      {
+        id: FITNESS_PATH_IDS.YOGA_MEDITATION,
+        tenantId: null,
+        stageNumber: 7,
+        prerequisitePathId: FITNESS_PATH_IDS.YOGA_PRANAYAMA,
+        slug: "yoga-meditation-trataka-pratyahara-soham-chakra-dhyana",
+        discipline: "YOGA" as const,
+        yogaSubModule: "MEDITATION" as const,
+        style: "Raja & Tantric Dhyana",
+        difficulty: "INTERMEDIATE" as const,
+        titleEn: "Meditation: Trataka, Pratyahara Stillness, Soham & Chakra Dhyana",
+        titleHi: "ध्यान: त्राटक, प्रत्याहार स्थिरता, सोहम् एवं चक्र ध्यान",
+        descriptionEn:
+          "Cultivate one-pointed Ekagrata through Bahiranga/Antaranga Trataka, immovable Kayasthairya & Antar Mouna witness silence, Soham Ajapa Japa along the psychic passage, and 7-Chakra Sushumna Dhyana—plus Classical Shatkarma Reference Study.",
+        descriptionHi:
+          "ज्योति त्राटक, कायस्थैर्य व अंतर्मौन साक्षी स्थिरता, सोहम् अजपा जप और सप्त-चक्र सुषुम्ना ध्यान—साथ ही प्रत्यक्ष गुरु-निर्देशित शास्त्रीय षट्कर्म का सुरक्षित सैद्धांतिक अध्ययन।",
+        pedagogicalFocusEn:
+          "Ocular-to-Ajna Dharana, non-reactive Antar Mouna witness awareness, spontaneous Soham breath mantra, Chakra visualization, and read-only Shatkarma literacy.",
+        pedagogicalFocusHi:
+          "त्राटक धारणा, निर्विचार साक्षी भाव, सोहम् प्राण जप, चक्र ध्यान तथा षट्कर्म का सुरक्षित सैद्धांतिक विवेचन।",
+        coverImageUrl: null,
+        estimatedWeeks: 8,
+        isPublished: true,
+        createdAt: new Date("2026-01-01T00:07:00.000Z"),
+      },
+      {
+        id: FITNESS_PATH_IDS.CALISTHENICS_SKILL_TREE,
+        tenantId: null,
+        stageNumber: 8,
+        prerequisitePathId: null,
+        slug: "calisthenics-skill-tree-scapular-foundation-to-handstand",
+        discipline: "CALISTHENICS" as const,
+        yogaSubModule: null,
+        style: "Bodyweight Skill",
+        difficulty: "INTERMEDIATE" as const,
+        titleEn: "Calisthenics Skill Tree: Scapular Foundation to Freestanding Handstand",
+        titleHi: "कैलिस्थेनिक्स कौशल वृक्ष: स्कैपुला आधार से फ्रीस्टैंडिंग हैंडस्टैंड तक",
+        descriptionEn:
+          "Independent peer bodyweight skill curriculum: straight-arm scapular protraction, hollow-body core bracing, elevated overhead pike pressing, chest-to-wall stacking, and freestanding fingertip balance—with optional cross-discipline Hatha bridges.",
+        descriptionHi:
+          "स्वतंत्र शारीरिक-भार कौशल वृक्ष: स्कैपुलर नियंत्रण, हॉलो बॉडी कोर तनाव, एलिवेटेड पाइक पुश-अप्स और चेस्ट-टू-वॉल संरेखण से स्वतंत्र हैंडस्टैंड तक।",
+        pedagogicalFocusEn:
+          "Straight-arm scapular elevation, posterior pelvic tilt under load, vertical overhead pushing mechanics, and cambered fingertip proprioception.",
+        pedagogicalFocusHi:
+          "सीधी भुजाओं से स्कैपुला उत्थान, हॉलो-बॉडी संरेखण, ऊर्ध्वाधर पुशिंग शक्ति और उंगलियों के सूक्ष्म दबाव से मुक्त संतुलन।",
+        coverImageUrl: null,
+        estimatedWeeks: 8,
+        isPublished: true,
+        createdAt: new Date("2026-01-01T00:08:00.000Z"),
       },
     ];
 
@@ -651,6 +699,7 @@ async function main(): Promise<void> {
           prerequisitePathId: pathItem.prerequisitePathId,
           slug: pathItem.slug,
           discipline: pathItem.discipline,
+          yogaSubModule: pathItem.yogaSubModule,
           style: pathItem.style,
           difficulty: pathItem.difficulty,
           titleEn: pathItem.titleEn,
@@ -674,12 +723,13 @@ async function main(): Promise<void> {
       // ======================================================================
       {
         id: FITNESS_LESSON_IDS.S1_STEP1_PM1,
-        pathId: FITNESS_PATH_IDS.STAGE_1_SUBTLE_PM1,
+        pathId: FITNESS_PATH_IDS.YOGA_ASANA_BEGINNER,
         primaryPrerequisiteId: null,
         requiresMasteryOfPrerequisite: false,
         stepOrder: 1,
         slug: "prarambhik-sthiti-pawanmuktasana-part-1-joint-awakening",
         discipline: "YOGA",
+        yogaSubModule: "ASANA",
         style: "Classical Hatha",
         category: "Mobility & Joints",
         practiceGroup: "Pawanmuktasana Part 1: Anti-Rheumatic",
@@ -744,12 +794,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S1_STEP2_EYE_YOGA,
-        pathId: FITNESS_PATH_IDS.STAGE_1_SUBTLE_PM1,
+        pathId: FITNESS_PATH_IDS.YOGA_ASANA_BEGINNER,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S1_STEP1_PM1,
         requiresMasteryOfPrerequisite: false,
         stepOrder: 2,
         slug: "yogic-eye-exercises-palming-and-drishti-prep",
         discipline: "YOGA",
+        yogaSubModule: "ASANA",
         style: "Classical Hatha",
         category: "Ocular & Neural Calm",
         practiceGroup: "Eye Exercises",
@@ -813,12 +864,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S1_STEP3_SHAVASANA,
-        pathId: FITNESS_PATH_IDS.STAGE_1_SUBTLE_PM1,
+        pathId: FITNESS_PATH_IDS.YOGA_ASANA_BEGINNER,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S1_STEP1_PM1,
         requiresMasteryOfPrerequisite: false,
         stepOrder: 3,
         slug: "shavasana-matsya-kridasana-relaxation",
         discipline: "YOGA",
+        yogaSubModule: "ASANA",
         style: "Classical Hatha",
         category: "Restorative & Relaxation",
         practiceGroup: "Relaxation Asanas",
@@ -880,12 +932,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S1_STEP4_YOGIC_BREATH,
-        pathId: FITNESS_PATH_IDS.STAGE_1_SUBTLE_PM1,
+        pathId: FITNESS_PATH_IDS.YOGA_PRANAYAMA,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S1_STEP3_SHAVASANA,
         requiresMasteryOfPrerequisite: false,
-        stepOrder: 4,
+        stepOrder: 1,
         slug: "full-yogic-breathing-integration",
         discipline: "YOGA",
+        yogaSubModule: "PRANAYAMA",
         style: "Classical Hatha",
         category: "Breathwork",
         practiceGroup: "Pre-Pranayama Breathing",
@@ -954,12 +1007,13 @@ async function main(): Promise<void> {
       // ======================================================================
       {
         id: FITNESS_LESSON_IDS.S2_STEP1_PM2,
-        pathId: FITNESS_PATH_IDS.STAGE_2_CORE_NAMASKARAS,
+        pathId: FITNESS_PATH_IDS.YOGA_ASANA_BEGINNER,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S1_STEP1_PM1,
         requiresMasteryOfPrerequisite: false,
-        stepOrder: 1,
+        stepOrder: 4,
         slug: "pawanmuktasana-part-2-digestive-abdominal-group",
         discipline: "YOGA",
+        yogaSubModule: "ASANA",
         style: "Classical Hatha",
         category: "Spine & Core",
         practiceGroup: "Pawanmuktasana Part 2: Digestive",
@@ -1023,12 +1077,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S2_STEP2_PM3_SHAKTI_BANDHA,
-        pathId: FITNESS_PATH_IDS.STAGE_2_CORE_NAMASKARAS,
+        pathId: FITNESS_PATH_IDS.YOGA_ASANA_BEGINNER,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S2_STEP1_PM2,
         requiresMasteryOfPrerequisite: false,
-        stepOrder: 2,
+        stepOrder: 5,
         slug: "pawanmuktasana-part-3-shakti-bandha-asanas",
         discipline: "YOGA",
+        yogaSubModule: "ASANA",
         style: "Classical Hatha",
         category: "Pelvic & Energy Release",
         practiceGroup: "Pawanmuktasana Part 3: Shakti Bandha",
@@ -1091,12 +1146,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S2_STEP3_VAJRASANA_GROUP,
-        pathId: FITNESS_PATH_IDS.STAGE_2_CORE_NAMASKARAS,
+        pathId: FITNESS_PATH_IDS.YOGA_ASANA_BEGINNER,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S1_STEP1_PM1,
         requiresMasteryOfPrerequisite: false,
-        stepOrder: 3,
+        stepOrder: 6,
         slug: "vajrasana-group-foundations-marjari-shashank-ushtrasana",
         discipline: "YOGA",
+        yogaSubModule: "ASANA",
         style: "Classical Hatha",
         category: "Spine & Digestion",
         practiceGroup: "Vajrasana Group",
@@ -1160,12 +1216,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S2_STEP4_STANDING_ASANAS,
-        pathId: FITNESS_PATH_IDS.STAGE_2_CORE_NAMASKARAS,
+        pathId: FITNESS_PATH_IDS.YOGA_ASANA_BEGINNER,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S1_STEP1_PM1,
         requiresMasteryOfPrerequisite: false,
-        stepOrder: 4,
+        stepOrder: 7,
         slug: "standing-asanas-tadasana-tiryak-kati-chakrasana-trikonasana",
         discipline: "YOGA",
+        yogaSubModule: "ASANA",
         style: "Classical Hatha",
         category: "Standing & Lateral Spine",
         practiceGroup: "Standing Asanas",
@@ -1229,12 +1286,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S2_STEP5_NAMASKARAS,
-        pathId: FITNESS_PATH_IDS.STAGE_2_CORE_NAMASKARAS,
+        pathId: FITNESS_PATH_IDS.YOGA_ASANA_BEGINNER,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S2_STEP4_STANDING_ASANAS,
         requiresMasteryOfPrerequisite: false,
-        stepOrder: 5,
+        stepOrder: 8,
         slug: "surya-and-chandra-namaskara-flows",
         discipline: "YOGA",
+        yogaSubModule: "ASANA",
         style: "Classical Hatha",
         category: "Dynamic Pranic Flow",
         practiceGroup: "Surya & Chandra Namaskara",
@@ -1298,12 +1356,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S2_STEP6_MEDITATION_SEATS,
-        pathId: FITNESS_PATH_IDS.STAGE_2_CORE_NAMASKARAS,
+        pathId: FITNESS_PATH_IDS.YOGA_MUDRA,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S2_STEP2_PM3_SHAKTI_BANDHA,
         requiresMasteryOfPrerequisite: false,
-        stepOrder: 6,
+        stepOrder: 1,
         slug: "meditation-asanas-and-hasta-mudras",
         discipline: "YOGA",
+        yogaSubModule: "MUDRA",
         style: "Classical Hatha",
         category: "Meditation Posture & Mudra",
         practiceGroup: "Meditation Asanas & Hasta Mudras",
@@ -1371,12 +1430,13 @@ async function main(): Promise<void> {
       // ======================================================================
       {
         id: FITNESS_LESSON_IDS.S3_STEP1_NADI_SHODHANA_1_2,
-        pathId: FITNESS_PATH_IDS.STAGE_3_PRANIC_PURIFICATION,
+        pathId: FITNESS_PATH_IDS.YOGA_PRANAYAMA,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S1_STEP4_YOGIC_BREATH,
         requiresMasteryOfPrerequisite: false,
-        stepOrder: 1,
+        stepOrder: 2,
         slug: "nadi-shodhana-pranayama-techniques-1-and-2",
-        discipline: "MEDITATION",
+        discipline: "YOGA",
+        yogaSubModule: "PRANAYAMA",
         style: "Pranayama",
         category: "Breathwork",
         practiceGroup: "Pranayama (Tranquilizing & Balancing)",
@@ -1440,12 +1500,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S3_STEP2_SHEETALI_BHRAMARI,
-        pathId: FITNESS_PATH_IDS.STAGE_3_PRANIC_PURIFICATION,
+        pathId: FITNESS_PATH_IDS.YOGA_PRANAYAMA,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S3_STEP1_NADI_SHODHANA_1_2,
         requiresMasteryOfPrerequisite: false,
-        stepOrder: 2,
+        stepOrder: 3,
         slug: "sheetali-sheetkari-and-bhramari-pranayama",
-        discipline: "MEDITATION",
+        discipline: "YOGA",
+        yogaSubModule: "PRANAYAMA",
         style: "Pranayama",
         category: "Breathwork",
         practiceGroup: "Pranayama (Tranquilizing & Balancing)",
@@ -1508,12 +1569,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S3_STEP3_UJJAYI_1,
-        pathId: FITNESS_PATH_IDS.STAGE_3_PRANIC_PURIFICATION,
+        pathId: FITNESS_PATH_IDS.YOGA_PRANAYAMA,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S1_STEP4_YOGIC_BREATH,
         requiresMasteryOfPrerequisite: false,
-        stepOrder: 3,
+        stepOrder: 4,
         slug: "ujjayi-pranayama-technique-1-psychic-breath",
-        discipline: "MEDITATION",
+        discipline: "YOGA",
+        yogaSubModule: "PRANAYAMA",
         style: "Pranayama",
         category: "Breathwork",
         practiceGroup: "Pranayama (Tranquilizing & Balancing)",
@@ -1577,12 +1639,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S3_STEP4_TRATAKA_JALA_NETI,
-        pathId: FITNESS_PATH_IDS.STAGE_3_PRANIC_PURIFICATION,
+        pathId: FITNESS_PATH_IDS.YOGA_MEDITATION,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S1_STEP2_EYE_YOGA,
         requiresMasteryOfPrerequisite: false,
-        stepOrder: 4,
+        stepOrder: 1,
         slug: "trataka-and-jala-neti-hygiene-guide",
-        discipline: "MEDITATION",
+        discipline: "YOGA",
+        yogaSubModule: "MEDITATION",
         style: "Shatkarma & Dharana",
         category: "Cleansing & Concentration",
         practiceGroup: "Shatkarma Hygiene & Trataka",
@@ -1646,12 +1709,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S3_STEP5_PRATYAHARA_MUDRAS,
-        pathId: FITNESS_PATH_IDS.STAGE_3_PRANIC_PURIFICATION,
+        pathId: FITNESS_PATH_IDS.YOGA_MUDRA,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S3_STEP2_SHEETALI_BHRAMARI,
         requiresMasteryOfPrerequisite: false,
-        stepOrder: 5,
+        stepOrder: 2,
         slug: "hridaya-yoni-and-shanmukhi-pratyahara-mudras",
-        discipline: "MEDITATION",
+        discipline: "YOGA",
+        yogaSubModule: "MUDRA",
         style: "Pratyahara & Mudra",
         category: "Sensory Withdrawal",
         practiceGroup: "Meditation Asanas & Hasta Mudras",
@@ -1719,12 +1783,13 @@ async function main(): Promise<void> {
       // ======================================================================
       {
         id: FITNESS_LESSON_IDS.S4_STEP1_PADMASANA_LEVERS,
-        pathId: FITNESS_PATH_IDS.STAGE_4_INTERMEDIATE_LEVERS_INVERSIONS,
+        pathId: FITNESS_PATH_IDS.YOGA_ASANA_INTERMEDIATE,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S2_STEP3_VAJRASANA_GROUP,
         requiresMasteryOfPrerequisite: false,
         stepOrder: 1,
         slug: "padmasana-forward-backward-spinal-levers",
         discipline: "YOGA",
+        yogaSubModule: "ASANA",
         style: "Classical Hatha",
         category: "Spinal Extension & Flexion",
         practiceGroup: "Padmasana & Backward/Forward/Twist Levers",
@@ -1788,12 +1853,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S4_STEP2_SPINAL_TWISTS,
-        pathId: FITNESS_PATH_IDS.STAGE_4_INTERMEDIATE_LEVERS_INVERSIONS,
+        pathId: FITNESS_PATH_IDS.YOGA_ASANA_INTERMEDIATE,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S4_STEP1_PADMASANA_LEVERS,
         requiresMasteryOfPrerequisite: false,
         stepOrder: 2,
         slug: "spinal-twisting-group-meru-wakrasana-ardha-matsyendrasana",
         discipline: "YOGA",
+        yogaSubModule: "ASANA",
         style: "Classical Hatha",
         category: "Spinal Rotation",
         practiceGroup: "Padmasana & Backward/Forward/Twist Levers",
@@ -1857,12 +1923,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S4_STEP3_VIPAREETA_KARANI,
-        pathId: FITNESS_PATH_IDS.STAGE_4_INTERMEDIATE_LEVERS_INVERSIONS,
+        pathId: FITNESS_PATH_IDS.YOGA_ASANA_INTERMEDIATE,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S4_STEP1_PADMASANA_LEVERS,
         requiresMasteryOfPrerequisite: false,
         stepOrder: 3,
         slug: "inversion-foundation-vipareeta-karani",
         discipline: "YOGA",
+        yogaSubModule: "ASANA",
         style: "Classical Hatha",
         category: "Inversions",
         practiceGroup: "Inverted Asanas",
@@ -1926,12 +1993,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S4_STEP4_SARVANGASANA_HALASANA,
-        pathId: FITNESS_PATH_IDS.STAGE_4_INTERMEDIATE_LEVERS_INVERSIONS,
+        pathId: FITNESS_PATH_IDS.YOGA_ASANA_INTERMEDIATE,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S4_STEP3_VIPAREETA_KARANI,
         requiresMasteryOfPrerequisite: false,
         stepOrder: 4,
         slug: "sarvangasana-and-halasana-with-matsyasana-counterpose",
         discipline: "YOGA",
+        yogaSubModule: "ASANA",
         style: "Classical Hatha",
         category: "Inversions",
         practiceGroup: "Inverted Asanas",
@@ -1995,12 +2063,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S4_STEP5_SALAMBA_SIRSHASANA,
-        pathId: FITNESS_PATH_IDS.STAGE_4_INTERMEDIATE_LEVERS_INVERSIONS,
+        pathId: FITNESS_PATH_IDS.YOGA_ASANA_INTERMEDIATE,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S4_STEP4_SARVANGASANA_HALASANA,
         requiresMasteryOfPrerequisite: true,
         stepOrder: 5,
         slug: "salamba-sirshasana-classical-headstand",
         discipline: "YOGA",
+        yogaSubModule: "ASANA",
         style: "Classical Hatha",
         category: "Inversions",
         practiceGroup: "Inverted Asanas",
@@ -2064,12 +2133,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S4_STEP6_BAKASANA_SANTOLANASANA,
-        pathId: FITNESS_PATH_IDS.STAGE_4_INTERMEDIATE_LEVERS_INVERSIONS,
+        pathId: FITNESS_PATH_IDS.YOGA_ASANA_INTERMEDIATE,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S2_STEP5_NAMASKARAS,
         requiresMasteryOfPrerequisite: false,
         stepOrder: 6,
         slug: "bakasana-and-santolanasana-balances",
         discipline: "YOGA",
+        yogaSubModule: "ASANA",
         style: "Classical Hatha",
         category: "Balance",
         practiceGroup: "Balancing Asanas",
@@ -2141,12 +2211,13 @@ async function main(): Promise<void> {
       // ======================================================================
       {
         id: FITNESS_LESSON_IDS.S5_STEP1_JALANDHARA_MOOLA,
-        pathId: FITNESS_PATH_IDS.STAGE_5_BANDHAS_KUMBHAKA_MUDRAS,
+        pathId: FITNESS_PATH_IDS.YOGA_BANDHA,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S3_STEP1_NADI_SHODHANA_1_2,
         requiresMasteryOfPrerequisite: false,
         stepOrder: 1,
         slug: "jalandhara-and-moola-bandha-individual-locks",
-        discipline: "MEDITATION",
+        discipline: "YOGA",
+        yogaSubModule: "BANDHA",
         style: "Bandha & Tantra",
         category: "Psychic Locks",
         practiceGroup: "Bandhas (Psychic Locks)",
@@ -2210,12 +2281,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S5_STEP2_UDDIYANA_AGNISARA,
-        pathId: FITNESS_PATH_IDS.STAGE_5_BANDHAS_KUMBHAKA_MUDRAS,
+        pathId: FITNESS_PATH_IDS.YOGA_BANDHA,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S5_STEP1_JALANDHARA_MOOLA,
         requiresMasteryOfPrerequisite: false,
         stepOrder: 2,
         slug: "uddiyana-bandha-and-agnisara-kriya",
-        discipline: "MEDITATION",
+        discipline: "YOGA",
+        yogaSubModule: "BANDHA",
         style: "Bandha & Kriya",
         category: "Psychic Locks",
         practiceGroup: "Bandhas (Psychic Locks)",
@@ -2279,12 +2351,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S5_STEP3_MAHA_BANDHA,
-        pathId: FITNESS_PATH_IDS.STAGE_5_BANDHAS_KUMBHAKA_MUDRAS,
+        pathId: FITNESS_PATH_IDS.YOGA_BANDHA,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S5_STEP2_UDDIYANA_AGNISARA,
         requiresMasteryOfPrerequisite: true,
         stepOrder: 3,
         slug: "maha-bandha-the-great-triple-lock",
-        discipline: "MEDITATION",
+        discipline: "YOGA",
+        yogaSubModule: "BANDHA",
         style: "Bandha & Tantra",
         category: "Psychic Locks",
         practiceGroup: "Bandhas (Psychic Locks)",
@@ -2351,12 +2424,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S5_STEP4_KUMBHAKA_PRANAYAMA,
-        pathId: FITNESS_PATH_IDS.STAGE_5_BANDHAS_KUMBHAKA_MUDRAS,
+        pathId: FITNESS_PATH_IDS.YOGA_PRANAYAMA,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S5_STEP3_MAHA_BANDHA,
         requiresMasteryOfPrerequisite: true,
-        stepOrder: 4,
+        stepOrder: 5,
         slug: "kumbhaka-pranayama-nadi-shodhana-bhastrika-kapalbhati",
-        discipline: "MEDITATION",
+        discipline: "YOGA",
+        yogaSubModule: "PRANAYAMA",
         style: "Tantric Pranayama",
         category: "Breathwork & Kumbhaka",
         practiceGroup: "Kumbhaka & Vitality Pranayama",
@@ -2420,12 +2494,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S5_STEP5_MANA_KAYA_MUDRAS,
-        pathId: FITNESS_PATH_IDS.STAGE_5_BANDHAS_KUMBHAKA_MUDRAS,
+        pathId: FITNESS_PATH_IDS.YOGA_MUDRA,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S5_STEP3_MAHA_BANDHA,
         requiresMasteryOfPrerequisite: false,
-        stepOrder: 5,
+        stepOrder: 3,
         slug: "mana-and-kaya-mudras-shambhavi-khechari-prana",
-        discipline: "MEDITATION",
+        discipline: "YOGA",
+        yogaSubModule: "MUDRA",
         style: "Tantric Mudra",
         category: "Mudra & Subtle Prana",
         practiceGroup: "Mana & Kaya Mudras",
@@ -2492,12 +2567,13 @@ async function main(): Promise<void> {
       // ======================================================================
       {
         id: FITNESS_LESSON_IDS.S6_STEP1_CHAKRASANA_HANUMANASANA,
-        pathId: FITNESS_PATH_IDS.STAGE_6_ADVANCED_MASTERY_SEALS,
+        pathId: FITNESS_PATH_IDS.YOGA_ASANA_ADVANCED,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S4_STEP1_PADMASANA_LEVERS,
         requiresMasteryOfPrerequisite: false,
         stepOrder: 1,
         slug: "advanced-spinal-and-hip-mastery-chakrasana-hanumanasana",
         discipline: "YOGA",
+        yogaSubModule: "ASANA",
         style: "Classical Hatha",
         category: "Advanced Backbends & Hips",
         practiceGroup: "Advanced Asanas",
@@ -2561,12 +2637,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S6_STEP2_MAYURASANA_VRISCHIKASANA,
-        pathId: FITNESS_PATH_IDS.STAGE_6_ADVANCED_MASTERY_SEALS,
+        pathId: FITNESS_PATH_IDS.YOGA_ASANA_ADVANCED,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S4_STEP6_BAKASANA_SANTOLANASANA,
         requiresMasteryOfPrerequisite: true,
         stepOrder: 2,
         slug: "advanced-arm-levers-mayurasana-vrischikasana",
         discipline: "YOGA",
+        yogaSubModule: "ASANA",
         style: "Classical Hatha",
         category: "Advanced Arm Balances",
         practiceGroup: "Advanced Asanas",
@@ -2630,12 +2707,13 @@ async function main(): Promise<void> {
       },
       {
         id: FITNESS_LESSON_IDS.S6_STEP3_MAHA_MUDRA_SEALS,
-        pathId: FITNESS_PATH_IDS.STAGE_6_ADVANCED_MASTERY_SEALS,
+        pathId: FITNESS_PATH_IDS.YOGA_MUDRA,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S5_STEP3_MAHA_BANDHA,
         requiresMasteryOfPrerequisite: true,
-        stepOrder: 3,
+        stepOrder: 4,
         slug: "bandha-and-adhara-mudras-maha-mudra-bheda-vedha",
         discipline: "YOGA",
+        yogaSubModule: "MUDRA",
         style: "Tantric Mudra & Bandha",
         category: "Advanced Pranic Seals",
         practiceGroup: "Bandha & Adhara Mudras",
@@ -2698,13 +2776,169 @@ async function main(): Promise<void> {
         }),
       },
       {
+        id: FITNESS_LESSON_IDS.MED_STEP2_PRATYAHARA_STILLNESS,
+        pathId: FITNESS_PATH_IDS.YOGA_MEDITATION,
+        primaryPrerequisiteId: FITNESS_LESSON_IDS.S2_STEP6_MEDITATION_SEATS,
+        requiresMasteryOfPrerequisite: false,
+        stepOrder: 2,
+        slug: "pratyahara-stillness-kayasthairya-and-antar-mouna",
+        discipline: "YOGA",
+        yogaSubModule: "MEDITATION",
+        style: "Raja Yoga Pratyahara",
+        category: "Stillness & Witness Silence",
+        practiceGroup: "Dhyana (Meditation Practices)",
+        difficulty: "BEGINNER",
+        supervisionLevel: "SELF_PRACTICE",
+        durationMinutes: 20,
+        sanskritOrAltName: "कायस्थैर्य एवं अंतर्मौन • Immovable Body Stillness & Inner Witness Silence",
+        titleEn: "Pratyahara Stillness: Kayasthairya & Antar Mouna (Witness Silence)",
+        titleHi: "प्रत्याहार स्थिरता: कायस्थैर्य एवं अंतर्मौन (साक्षी मौन साधना)",
+        subtitleEn:
+          "Dissolve neuromuscular fidgeting through pyramid-locked Kayasthairya body stillness and cultivate non-reactive Antar Mouna witness observation of sensory impressions and spontaneous thoughts.",
+        subtitleHi:
+          "कायस्थैर्य द्वारा शरीर की पूर्ण निश्चलता स्थापित करें और अंतर्मौन के साक्षी भाव से बाह्य संवेदनाओं व स्वतः उठते विचारों का निर्लिप्त निरीक्षण करें।",
+        youtubeVideoId: "inpok4MKVLM",
+        targetMusclesPrimary: ["lower_back", "hip_flexors"],
+        targetMusclesSecondary: ["core", "upper_back", "neck_traps"],
+        targetOrgans: ["brain_nervous", "adrenal_endocrine", "heart_circulation", "spine_chakra"],
+        targetChakras: ["mooladhara", "anahata", "ajna", "sushumna_nadi"],
+        contraindicationsEn: [
+          "Support the sit-bones on a firm cushion if knee or lumbar tension distracts from effortless stillness.",
+          "In clinical trauma or acute dissociative anxiety, remain anchored in open sensory Stage 1 Antar Mouna (external sounds) rather than prolonged eyes-closed withdrawal.",
+        ],
+        contraindicationsHi: [
+          "घुटने या कमर में तनाव होने पर कुशन पर बैठें ताकि कायस्थैर्य बिना शारीरिक कष्ट के सधे।",
+          "तीव्र मानसिक घबराहट की स्थिति में आँखें बंद कर गहरे अंतर्मुखी चरण के बजाय बाह्य ध्वनियों के सहज साक्षी चरण तक सीमित रहें।",
+        ],
+        counterposeSlug: "prarambhik-sthiti-pawanmuktasana-part-1-joint-awakening",
+        complementarySlugs: [
+          "meditation-asanas-and-hasta-mudras",
+          "hridaya-yoni-and-shanmukhi-pratyahara-mudras",
+        ],
+        readerSectionsEn: buildEnglishRubric({
+          technique:
+            "Part A — Kayasthairya (Total Body Stillness): Settle into Siddhasana, Padmasana, or cushioned Sukhasana with hands in Chin or Jnana Mudra. Visualize your seated body as a three-sided stone pyramid—left knee, right knee, and Mooladhara base forming an unshakable foundation, crown rising lightly to the apex. Resolve gently not to scratch, shift, or swallow unnecessarily for 10 minutes as sensory motor impulses quiet down. Part B — Antar Mouna (Stages 1–3): With eyes closed, spend 4 minutes passively listening to external sounds like a wide-angle microphone without naming or judging them; next shift attention inside the Chidakasha (dark frontal mind-screen) and watch spontaneous thoughts arise, linger, and pass on their own without suppression or engagement.",
+          cues: [
+            "Do not fight thoughts—fighting a thought feeds it; simply label 'thinking' neutrally as an uninvolved witness (Drashta).",
+            "Notice how physical immobility in Kayasthairya automatically slows mental restlessness within five minutes.",
+          ],
+          breathing:
+            "Leave the breath completely natural and unmanipulated; watch how breathing spontaneously grows subtle and quiet as body movement ceases.",
+          roundsCounterpose:
+            "Practice 15 to 20 minutes daily (8 minutes Kayasthairya + 10 minutes Antar Mouna), concluding with warm Palming over the eyes and gentle ankle/knee mobilization.",
+          awareness:
+            "Transition smoothly from pyramid-grounded Mooladhara stability to detached Drashta witness clarity inside Chidakasha at Ajna Chakra.",
+          benefitsContra:
+            "Exhausts subconscious mental vasanas safely without repression, lowers sympathetic arousal, and builds the stable Pratyahara bridge required before Soham and Chakra Dhyana.",
+        }),
+        readerSectionsHi: buildHindiRubric({
+          technique:
+            "भाग क — कायस्थैर्य: सिद्धासन, पद्मासन या सुखासन में चिन्/ज्ञान मुद्रा धारण कर बैठें। अपने आसनस्थ शरीर को एक अचल पिरामिड या पर्वत के रूप में अनुभव करें—दोनों घुटने और मूलाधार आधार तथा सिर का शिखर शीर्ष। 10 मिनट तक शरीर को बिना हिलाए पूर्णतः निश्चल रखने का शांत संकल्प लें। भाग ख — अंतर्मौन (चरण 1–3): प्रथम 4 मिनट बाहर की समस्त ध्वनियों को बिना किसी विश्लेषण या प्रतिक्रिया के तटस्थ साक्षी होकर सुनें; तत्पश्चात चेतना को भ्रूमध्य के पीछे चिदाकाश में लाकर स्वतः उठने वाले विचारों को बिना दबाए और बिना उनमें उलझे आकाश में तैरते बादलों की भाँति आते-जाते देखें।",
+          cues: [
+            "विचारों से लड़ें नहीं—केवल तटस्थ 'द्रष्टा' बनकर उन्हें देखें, वे स्वतः शांत हो जाएँगे।",
+            "शरीर जितना निश्चल होगा, प्राण और मन उतना ही शीघ्र स्थिर होंगे।",
+          ],
+          breathing:
+            "श्वास में कोई कृत्रिम परिवर्तन न करें; कायस्थैर्य सधते ही श्वास स्वतः सूक्ष्म और शांत हो जाती है।",
+          roundsCounterpose:
+            "प्रतिदिन 15 से 20 मिनट अभ्यास करें और अंत में हथेलियों को रगड़कर पामिंग करते हुए धीरे से आँखें खोलें।",
+          awareness:
+            "मूलाधार की पर्वतवत् स्थिरता से आज्ञा चक्र (चिदाकाश) के निर्मल साक्षी भाव में विश्राम करें।",
+          benefitsContra:
+            "अवचेतन मानसिक तनाव को बिना दमन के विसर्जित करता है तथा सोहम् व चक्र ध्यान के लिए अडिग प्रत्याहार तैयार करता है।",
+        }),
+      },
+      {
+        id: FITNESS_LESSON_IDS.MED_STEP3_SOHAM_CHAKRA_DHYANA,
+        pathId: FITNESS_PATH_IDS.YOGA_MEDITATION,
+        primaryPrerequisiteId: FITNESS_LESSON_IDS.S3_STEP1_NADI_SHODHANA_1_2,
+        requiresMasteryOfPrerequisite: false,
+        stepOrder: 3,
+        slug: "soham-ajapa-japa-and-sushumna-chakra-dhyana",
+        discipline: "YOGA",
+        yogaSubModule: "MEDITATION",
+        style: "Tantric & Raja Dhyana",
+        category: "Ajapa Japa & Chakra Meditation",
+        practiceGroup: "Dhyana (Meditation Practices)",
+        difficulty: "INTERMEDIATE",
+        supervisionLevel: "SELF_PRACTICE",
+        durationMinutes: 25,
+        sanskritOrAltName: "सोहम् अजपा जप एवं सुषुम्ना सप्त-चक्र ध्यान • Psychic Breath Mantra & Chakra Dhyana",
+        titleEn: "Soham Ajapa Japa & Sushumna Chakra Dhyana (7-Chakra Meditation)",
+        titleHi: "सोहम् अजपा जप एवं सुषुम्ना चक्र ध्यान (सप्त-चक्र प्राण ध्यान)",
+        subtitleEn:
+          "Synchronize the spontaneous breath mantra 'So-Ham' along the spinal Sushumna passage and illuminate each neuro-pranic Chakra lotus from Mooladhara up to Sahasrara.",
+        subtitleHi:
+          "मेरुदंड की सुषुम्ना नाड़ी में स्वाभाविक श्वास-मंत्र 'सोऽहम्' का अजपा जप करें तथा मूलाधार से सहस्रार तक सप्त चक्रों में सजग ध्यान स्थापित करें।",
+        youtubeVideoId: "O-6f5wQXSu8",
+        targetMusclesPrimary: ["lower_back", "core"],
+        targetMusclesSecondary: ["hip_flexors", "upper_back", "neck_traps"],
+        targetOrgans: ["brain_nervous", "spine_chakra", "heart_circulation", "thyroid", "adrenal_endocrine"],
+        targetChakras: [
+          "mooladhara",
+          "swadhisthana",
+          "manipura",
+          "anahata",
+          "vishuddhi",
+          "ajna",
+          "sahasrara",
+          "sushumna_nadi",
+        ],
+        contraindicationsEn: [
+          "Keep breath awareness feather-light and effortless—do not force hyperventilation or strain the eyes upward toward Ajna.",
+          "Conclude every deep Chakra Dhyana session by grounding awareness briefly back down to Anahata and physical breath before standing.",
+        ],
+        contraindicationsHi: [
+          "सोहम् श्वास एवं चक्र ध्यान अत्यंत सहज रखें; भ्रूमध्य पर अनावश्यक नेत्र तनाव न डालें।",
+          "ध्यान समाप्त करते समय चेतना को अनाहत हृदय एवं भौतिक शरीर के स्पर्श में सहज लौटाकर ही उठें।",
+        ],
+        counterposeSlug: "shavasana-matsya-kridasana-relaxation",
+        complementarySlugs: [
+          "nadi-shodhana-pranayama-techniques-1-and-2",
+          "mana-and-kaya-mudras-shambhavi-khechari-prana",
+        ],
+        readerSectionsEn: buildEnglishRubric({
+          technique:
+            "Sit immobile in Kayasthairya with gentle Ujjayi whisper and soft Khechari tongue placement. Phase 1 — Soham Ajapa Japa: Locate the central spinal psychic passage (Sushumna) running from Mooladhara at the perineal base to Ajna at the top of the spinal cord. On every natural inhalation, trace a luminous silver-white stream ascending from Mooladhara to Ajna vibrating silently with the spontaneous sound 'Sooo'; on every exhalation, trace the stream descending smoothly from Ajna back to Mooladhara vibrating 'Hammm'. Phase 2 — Chakra Dhyana: Pause mentally for 5–7 breaths at each kshetram/spinal center in ascending order—Mooladhara (earth stability) → Swadhisthana (fluid ease) → Manipura (golden vitality) → Anahata (expansive heart silence) → Vishuddhi (spacious purification) → Ajna (witness light) → resting effortlessly in Sahasrara crown stillness.",
+          cues: [
+            "Ajapa Japa is 'unrepeated repetition'—listen to the breath's own natural So-Ham cadence rather than chanting mechanically.",
+            "Keep the ascending/descending Sushumna thread thin, luminous, and unbroken.",
+          ],
+          breathing:
+            "Soft, continuous Ujjayi or natural silent nasal breath (~6 seconds ascending 'So', ~6 seconds descending 'Ham') with zero forced retention.",
+          roundsCounterpose:
+            "Practice 27 unbroken rounds of Soham along Sushumna followed by 10–12 minutes of ascending Chakra Dhyana and silent Sahasrara/Anahata absorption.",
+          awareness:
+            "Unite breath, mantra ('So-Ham'), and luminous Sushumna axis across all seven Chakras into effortless meditative absorption (Dhyana).",
+          benefitsContra:
+            "Integrates autonomic nervous balance across every spinal plexus, deepens alpha/theta coherence, and represents the meditative heart of the Yoga curriculum.",
+        }),
+        readerSectionsHi: buildHindiRubric({
+          technique:
+            "कायस्थैर्य की निश्चल बैठक में अत्यंत सूक्ष्म उज्जायी श्वास और सरल खेचरी धारण करें। चरण 1 — सोहम् अजपा जप: मेरुदंड के मध्य मूलाधार से आज्ञा चक्र तक फैले केंद्रीय सुषुम्ना पथ का बोध करें। प्रत्येक पूरक के साथ मूलाधार से आज्ञा चक्र तक ऊपर उठती रजत-श्वेत प्राण धारा में स्वाभाविक ध्वनि 'सोऽऽऽ' का मानसिक श्रवण करें, और प्रत्येक रेचक के साथ आज्ञा से मूलाधार तक उतरती धारा में 'हम्ऽऽ' का अनुभव करें। चरण 2 — सप्त-चक्र ध्यान: क्रमशः मूलाधार → स्वाधिष्ठान → मणिपूर → अनाहत → विशुद्धि → आज्ञा चक्र पर 5–7 शांत श्वास रुकते हुए अंत में सहस्रार के निश्चल मौन आकाश में विश्राम करें।",
+          cues: [
+            "अजपा जप यांत्रिक रटन नहीं, अपितु श्वास की अपनी ही सहज 'सो-हम्' ध्वनि का साक्षी श्रवण है।",
+            "सुषुम्ना में प्राण की रेखा को अखंड और शांत प्रकाश-तंतु के रूप में अनुभव करें।",
+          ],
+          breathing:
+            "कोमल उज्जायी या शांत स्वाभाविक श्वास (आरोहण 'सो', अवरोहण 'हम्')—बिना किसी बलपूर्वक कुंभक के।",
+          roundsCounterpose:
+            "सुषुम्ना में सोहम् के 27 सजग चक्र तथा 10–12 मिनट सप्त-चक्र ध्यान एवं मौन विश्राम करें।",
+          awareness:
+            "श्वास, मंत्र (सोहम्) और सुषुम्ना के सप्त चक्रों के एकत्व से सहज निर्विचार ध्यान (ध्यान योग) में ठहरें।",
+          benefitsContra:
+            "समस्त मेरु तंत्रिका जालों (प्लेक्सस) व अंतःस्रावी अक्ष को शांत-संतुलित कर गहन आध्यात्मिक स्पष्टता प्रदान करता है।",
+        }),
+      },
+      {
         id: FITNESS_LESSON_IDS.S6_STEP4_SHATKARMA_THEORY,
-        pathId: FITNESS_PATH_IDS.STAGE_6_ADVANCED_MASTERY_SEALS,
+        pathId: FITNESS_PATH_IDS.YOGA_MEDITATION,
         primaryPrerequisiteId: FITNESS_LESSON_IDS.S3_STEP4_TRATAKA_JALA_NETI,
         requiresMasteryOfPrerequisite: false,
         stepOrder: 4,
         slug: "classical-shatkarma-reference-study-dhauti-nauli-basti",
         discipline: "YOGA",
+        yogaSubModule: "MEDITATION",
         style: "Classical Shatkarma Theory",
         category: "Traditional Purification Study",
         practiceGroup: "Classical Shatkarma Theory",
@@ -2778,6 +3012,7 @@ async function main(): Promise<void> {
         stepOrder: 1,
         slug: "scapular-pushups-and-hollow-body-hold",
         discipline: "CALISTHENICS",
+        yogaSubModule: null,
         style: "Bodyweight Skill",
         category: "Spine & Core",
         practiceGroup: "Calisthenics Skill Tree",
@@ -2849,6 +3084,7 @@ async function main(): Promise<void> {
         stepOrder: 2,
         slug: "elevated-pike-push-ups",
         discipline: "CALISTHENICS",
+        yogaSubModule: null,
         style: "Bodyweight Skill",
         category: "Push",
         practiceGroup: "Calisthenics Skill Tree",
@@ -2920,6 +3156,7 @@ async function main(): Promise<void> {
         stepOrder: 3,
         slug: "chest-to-wall-handstand-alignment",
         discipline: "CALISTHENICS",
+        yogaSubModule: null,
         style: "Bodyweight Skill",
         category: "Balance",
         practiceGroup: "Calisthenics Skill Tree",
@@ -2991,6 +3228,7 @@ async function main(): Promise<void> {
         stepOrder: 4,
         slug: "freestanding-handstand-balance",
         discipline: "CALISTHENICS",
+        yogaSubModule: null,
         style: "Bodyweight Skill",
         category: "Balance",
         practiceGroup: "Calisthenics Skill Tree",
@@ -3056,19 +3294,20 @@ async function main(): Promise<void> {
       },
     ];
 
-    // Upsert lessons in two quick passes: first with primaryPrerequisiteId null if needed?
-    // Notice our array is ordered from Stage 1 -> Stage 6 -> Calisthenics so every primaryPrerequisiteId already exists prior to its dependent lesson!
+    // Upsert lessons in two deterministic passes so cross-branch prerequisites
+    // (e.g., YOGA -> PRANAYAMA Kumbhaka referencing YOGA -> BANDHA Maha Bandha) never depend on array insertion order.
     for (const lesson of globalLessonsSeed) {
       await prisma.fitnessLesson.upsert({
         where: { id: lesson.id },
         update: {
           tenantId: null,
           pathId: lesson.pathId,
-          primaryPrerequisiteId: lesson.primaryPrerequisiteId,
+          primaryPrerequisiteId: null,
           requiresMasteryOfPrerequisite: lesson.requiresMasteryOfPrerequisite,
           stepOrder: lesson.stepOrder,
           slug: lesson.slug,
           discipline: lesson.discipline,
+          yogaSubModule: lesson.yogaSubModule,
           style: lesson.style,
           category: lesson.category,
           practiceGroup: lesson.practiceGroup,
@@ -3100,11 +3339,12 @@ async function main(): Promise<void> {
           id: lesson.id,
           tenantId: null,
           pathId: lesson.pathId,
-          primaryPrerequisiteId: lesson.primaryPrerequisiteId,
+          primaryPrerequisiteId: null,
           requiresMasteryOfPrerequisite: lesson.requiresMasteryOfPrerequisite,
           stepOrder: lesson.stepOrder,
           slug: lesson.slug,
           discipline: lesson.discipline,
+          yogaSubModule: lesson.yogaSubModule,
           style: lesson.style,
           category: lesson.category,
           practiceGroup: lesson.practiceGroup,
@@ -3133,6 +3373,18 @@ async function main(): Promise<void> {
           isPublished: true,
         },
       });
+    }
+
+    for (const lesson of globalLessonsSeed) {
+      if (lesson.primaryPrerequisiteId) {
+        await prisma.fitnessLesson.update({
+          where: { id: lesson.id },
+          data: {
+            primaryPrerequisiteId: lesson.primaryPrerequisiteId,
+            requiresMasteryOfPrerequisite: lesson.requiresMasteryOfPrerequisite,
+          },
+        });
+      }
     }
 
     // 8. Seed initial Mastery & Practice Progress for Demo Admin & Demo Member
@@ -3275,7 +3527,7 @@ async function main(): Promise<void> {
     console.log("Seed completed successfully:");
     console.log(`  Tenant: ${tenant.name} (${tenant.slug})`);
     console.log(
-      `  Module: Fitness Studio — 6-Stage Classical Hatha & Tantric Yoga + Calisthenics (${globalPathsSeed.length} global programs, ${globalLessonsSeed.length} bilingual lessons)`,
+      `  Module: Fitness Studio — Hierarchical Yoga Branches + Calisthenics (${globalPathsSeed.length} global programs, ${globalLessonsSeed.length} bilingual lessons)`,
     );
     console.log(
       `  Admin : ${DEMO_ADMIN_EMAIL} / ${DEMO_ADMIN_PASSWORD} [ADMIN — unlocked: fitness, programming, ai, robotics]`,

@@ -2,6 +2,7 @@
 
 import {
   FITNESS_STUDIO_TITLE,
+  formatFitnessHierarchyBreadcrumb,
   type CurrentUserProfile,
   type FitnessLanguage,
   type FitnessLessonCard,
@@ -16,6 +17,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdminContentStudio } from "@/components/fitness/admin-content-studio";
 import { AnatomyVisualizer } from "@/components/fitness/anatomy-visualizer";
 import {
+  clearActiveGloFilters,
+  describeActiveHierarchyTitle,
   filterGloLessons,
   filterGloPaths,
   formatGloLevel,
@@ -297,23 +300,6 @@ export default function FitnessWorkspacePage() {
     router.replace("/login");
   }
 
-  // Derived filter catalogs
-  const availableStyles = useMemo(() => {
-    const set = new Set<string>();
-    for (const lesson of allLessons) {
-      set.add(lesson.style);
-    }
-    return Array.from(set).sort();
-  }, [allLessons]);
-
-  const availableCategories = useMemo(() => {
-    const set = new Set<string>();
-    for (const lesson of allLessons) {
-      set.add(lesson.category);
-    }
-    return Array.from(set).sort();
-  }, [allLessons]);
-
   const filteredLessons = useMemo(
     () => filterGloLessons(allLessons, filters),
     [allLessons, filters],
@@ -332,6 +318,11 @@ export default function FitnessWorkspacePage() {
   const masteredLessons = useMemo(
     () => allLessons.filter((l) => l.userProgress?.status === "MASTERED"),
     [allLessons],
+  );
+
+  const activeHeadings = useMemo(
+    () => describeActiveHierarchyTitle(filters),
+    [filters],
   );
 
   const activeDrawerProgram: FitnessPathSummary | null = useMemo(() => {
@@ -591,9 +582,15 @@ export default function FitnessWorkspacePage() {
           {/* Class Header & Progression Step Bar */}
           <section className="space-y-4">
             <div className="max-w-3xl">
-              <p className="text-xs font-medium uppercase tracking-[0.14em] text-stone-500 dark:text-stone-400">
-                {activeLesson.pathStageNumber ? `Stage ${activeLesson.pathStageNumber} • ` : ""}
-                {activeLesson.practiceGroup} • Step {activeLesson.stepOrder}
+              <p
+                data-testid="studio-hierarchy-breadcrumb"
+                className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-600 dark:text-stone-300"
+              >
+                {formatFitnessHierarchyBreadcrumb(activeLesson, "en")}
+                <span className="font-normal text-stone-400 dark:text-stone-500">
+                  {" "}
+                  • {activeLesson.practiceGroup} • Step {activeLesson.stepOrder}
+                </span>
               </p>
               <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-stone-950 sm:text-3xl dark:text-white">
                 {activeLesson.titleEn}
@@ -720,6 +717,8 @@ export default function FitnessWorkspacePage() {
                 title={activeLesson.titleEn}
                 sanskritOrAltName={activeLesson.sanskritOrAltName}
                 discipline={activeLesson.discipline}
+                yogaSubModule={activeLesson.yogaSubModule}
+                difficulty={activeLesson.difficulty}
                 style={activeLesson.style}
                 durationMinutes={activeLesson.durationMinutes}
                 isTheaterMode={theaterMode}
@@ -867,7 +866,7 @@ export default function FitnessWorkspacePage() {
                         >
                           <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
                             <span className="font-semibold text-violet-700 dark:text-violet-300">
-                              {bridge.discipline} • {bridge.practiceGroup}
+                              {formatFitnessHierarchyBreadcrumb(bridge, "en")}
                             </span>
                             <span>{bridge.durationMinutes} mins &rarr;</span>
                           </div>
@@ -1040,21 +1039,22 @@ export default function FitnessWorkspacePage() {
               <GloSearchHero
                 filters={filters}
                 onChange={setFilters}
-                availableStyles={availableStyles}
-                availableCategories={availableCategories}
+                lessons={allLessons}
+                hierarchySummary={overview?.hierarchySummary ?? null}
+                showMasteryProgress
               />
 
               <main className="mx-auto max-w-7xl space-y-16 px-6 py-10">
-                {/* 1. Visual "6-Stage Classical Curriculum & Skill Programs" Row */}
+                {/* 1. Hierarchical Guided Programs & Skill Trees Row */}
                 {filteredPaths.length > 0 && (
-                  <section aria-label="6-Stage Classical Curriculum & Skill Programs">
+                  <section aria-label={activeHeadings.programsHeading}>
                     <div className="mb-6 flex items-baseline justify-between gap-4">
                       <div>
                         <h1 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
-                          6-Stage Classical Curriculum &amp; Skill Programs
+                          {activeHeadings.programsHeading}
                         </h1>
                         <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
-                          Ordered Stage 1 to Stage 6 Hatha &amp; Tantric progressions integrated with the Calisthenics Skill Tree
+                          {activeHeadings.programsSubheading}
                         </p>
                       </div>
                       <span className="text-xs text-stone-500 dark:text-stone-400">
@@ -1079,7 +1079,7 @@ export default function FitnessWorkspacePage() {
                 <section aria-label="Studio classes">
                   <div className="mb-6 flex items-baseline justify-between gap-4">
                     <h2 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
-                      {hasActiveGloFilters(filters) ? "Filtered Classes" : "All Curriculum Classes"}
+                      {activeHeadings.classesHeading}
                     </h2>
 
                     <div className="flex items-center gap-3 text-xs text-stone-500 dark:text-stone-400">
@@ -1090,7 +1090,7 @@ export default function FitnessWorkspacePage() {
                       {hasActiveGloFilters(filters) && (
                         <button
                           type="button"
-                          onClick={() => setFilters(INITIAL_GLO_FILTER_STATE)}
+                          onClick={() => setFilters(clearActiveGloFilters(filters))}
                           className="font-medium text-stone-900 underline underline-offset-4 dark:text-white"
                         >
                           Clear all
@@ -1117,13 +1117,15 @@ export default function FitnessWorkspacePage() {
                       <p className="text-sm font-medium text-stone-800 dark:text-stone-200">
                         No classes matched your current search or filters.
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => setFilters(INITIAL_GLO_FILTER_STATE)}
-                        className="mt-4 rounded-full bg-stone-900 px-5 py-2 text-xs font-semibold text-white transition hover:bg-stone-800 dark:bg-white dark:text-stone-950"
-                      >
-                        Reset filters
-                      </button>
+                      {hasActiveGloFilters(filters) && (
+                        <button
+                          type="button"
+                          onClick={() => setFilters(clearActiveGloFilters(filters))}
+                          className="mt-4 rounded-full bg-stone-900 px-5 py-2 text-xs font-semibold text-white transition hover:bg-stone-800 dark:bg-white dark:text-stone-950"
+                        >
+                          Reset filters
+                        </button>
+                      )}
                     </div>
                   )}
                 </section>
@@ -1207,10 +1209,10 @@ export default function FitnessWorkspacePage() {
               </section>
 
               {(overview?.paths.length ?? 0) > 0 && (
-                <section aria-label="6-Stage Classical Curriculum & Skill Programs">
+                <section aria-label="Yoga & Calisthenics Guided Programs">
                   <div className="mb-6 flex items-baseline justify-between">
                     <h2 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
-                      6-Stage Classical Curriculum &amp; Skill Programs
+                      Yoga &amp; Calisthenics Guided Programs
                     </h2>
                   </div>
                   <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
@@ -1233,10 +1235,10 @@ export default function FitnessWorkspacePage() {
               <section className="flex flex-col justify-between gap-4 border-b border-stone-200/80 pb-6 sm:flex-row sm:items-end dark:border-stone-800/80">
                 <div>
                   <h1 className="text-2xl font-semibold tracking-tight text-stone-950 dark:text-white">
-                    My Practice &amp; 6-Stage Roadmap
+                    My Practice &amp; Hierarchical Roadmap
                   </h1>
                   <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-                    Sequential stage roadmap, in-progress classes, and mastered skills.
+                    Yoga branches (Asana stages, Pranayama, Bandha, Mudra &amp; Meditation), Calisthenics Skill Tree, and mastered skills.
                   </p>
                 </div>
 
@@ -1275,9 +1277,9 @@ export default function FitnessWorkspacePage() {
               </section>
 
               {(practiceFilter === "all" || practiceFilter === "programs") && (
-                <section aria-label="6-Stage Classical Curriculum & Skill Programs">
+                <section aria-label="Yoga & Calisthenics Guided Programs">
                   <h2 className="mb-5 text-lg font-semibold text-stone-950 dark:text-white">
-                    6-Stage Classical Curriculum &amp; Skill Programs
+                    Yoga &amp; Calisthenics Guided Programs
                   </h2>
                   <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
                     {(overview?.paths ?? []).map((path) => (

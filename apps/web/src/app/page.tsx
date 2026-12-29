@@ -21,9 +21,9 @@ const BOUNDED_CONTEXT_METADATA: Record<
     badge: "Schema: core",
   },
   fitness: {
-    title: "Fitness Studio — Yoga, Calisthenics & Meditation",
+    title: "Fitness Studio — Yoga & Calisthenics",
     description:
-      "Glo-style Hatha Yoga, Calisthenics & Pranayama progressions with a bilingual (Hindi/English) Kindle + Speechify audio reader and 2D/3D muscle & organ visualizer.",
+      "Glo-style Yoga (Asana, Pranayama, Bandha, Mudra & Meditation) and peer Calisthenics skill progressions with a bilingual (Hindi/English) Kindle + Speechify audio reader and 3-mode anatomy/chakra visualizer.",
     badge: "Schema: fitness",
     publicHref: "/fitness",
     publicCta: "Explore Fitness Studio →",
@@ -232,7 +232,7 @@ pnpm dev`}
               </span>
             </div>
             <h2 className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Fitness Studio — Yoga, Calisthenics &amp; Meditation
+              Fitness Studio — Yoga &amp; Calisthenics
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               Follow structured progressions from foundational primary poses to{" "}

@@ -1,6 +1,12 @@
 "use client";
 
-import type { FitnessDiscipline, FitnessLanguage } from "@repo/contracts";
+import {
+  formatFitnessHierarchyBreadcrumb,
+  type FitnessDifficulty,
+  type FitnessDiscipline,
+  type FitnessLanguage,
+  type YogaSubModule,
+} from "@repo/contracts";
 import { useState } from "react";
 
 interface YoutubeStudioPlayerProps {
@@ -8,6 +14,8 @@ interface YoutubeStudioPlayerProps {
   title: string;
   sanskritOrAltName?: string | null;
   discipline: FitnessDiscipline;
+  yogaSubModule?: YogaSubModule | null;
+  difficulty?: FitnessDifficulty;
   style: string;
   durationMinutes: number;
   isTheaterMode: boolean;
@@ -20,8 +28,8 @@ const DISCIPLINE_BADGE_MAP: Record<
   { en: string; hi: string; classes: string }
 > = {
   YOGA: {
-    en: "Hatha & Asana Studio",
-    hi: "हठ योग साधना",
+    en: "Yoga Studio",
+    hi: "योग साधना",
     classes:
       "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:border-amber-400/35 dark:text-amber-200",
   },
@@ -31,12 +39,6 @@ const DISCIPLINE_BADGE_MAP: Record<
     classes:
       "border-teal-600/40 bg-teal-500/15 text-teal-800 dark:border-teal-400/35 dark:text-teal-200",
   },
-  MEDITATION: {
-    en: "Pranayama & Dhyana",
-    hi: "प्राणायाम एवं ध्यान",
-    classes:
-      "border-indigo-600/40 bg-indigo-500/15 text-indigo-800 dark:border-indigo-400/35 dark:text-indigo-200",
-  },
 };
 
 export function YoutubeStudioPlayer({
@@ -44,6 +46,8 @@ export function YoutubeStudioPlayer({
   title,
   sanskritOrAltName,
   discipline,
+  yogaSubModule = null,
+  difficulty = "BEGINNER",
   style,
   durationMinutes,
   isTheaterMode,
@@ -53,6 +57,10 @@ export function YoutubeStudioPlayer({
   const [autoplay, setAutoplay] = useState(false);
 
   const badge = DISCIPLINE_BADGE_MAP[discipline];
+  const badgeLabel = formatFitnessHierarchyBreadcrumb(
+    { discipline, yogaSubModule, difficulty },
+    language,
+  );
   const embedSrc = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(
     youtubeVideoId,
   )}?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3${autoplay ? "&autoplay=1" : ""}`;
@@ -68,7 +76,7 @@ export function YoutubeStudioPlayer({
           <span
             className={`rounded-full border px-3 py-0.5 text-[11px] font-semibold tracking-wide ${badge.classes}`}
           >
-            {language === "hi" ? badge.hi : badge.en}
+            {badgeLabel}
           </span>
           <span className="text-xs font-medium text-stone-700 dark:text-stone-300">{style}</span>
           <span className="text-stone-400 dark:text-stone-600">•</span>

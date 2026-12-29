@@ -30,10 +30,10 @@ const DOMAIN_MODULE_CATALOG: Record<
   }
 > = {
   fitness: {
-    title: "Fitness Studio — Yoga, Calisthenics & Meditation",
-    subtitle: "Hatha Progressions, Bilingual Kindle/Speechify Reader & 2D/3D Anatomy",
+    title: "Fitness Studio — Yoga & Calisthenics",
+    subtitle: "Hierarchical Yoga Branches, Peer Calisthenics, Bilingual Reader & 3-Mode Anatomy",
     description:
-      "Master structured Hatha Yoga asanas (Primary Pose to Shirshasana), Calisthenics skills, and Pranayama/Dhyana meditation with live Hindi/English audio-highlighted reading and anatomical visualization.",
+      "Master structured Yoga branches (Asana Beginner/Intermediate/Advanced, Pranayama, Bandha, Mudra & Meditation) and peer Calisthenics skills with live Hindi/English audio-highlighted reading and anatomical visualization.",
     schemaBadge: "Schema: fitness",
     capabilities: [
       "Hatha Yoga & Calisthenics skill trees",

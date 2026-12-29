@@ -1,18 +1,21 @@
 "use client";
 
-import type {
-  FitnessLanguage,
-  FitnessLessonCard,
-  FitnessLessonDetail,
-  FitnessPathSummary,
-  FitnessPublicShowcaseResponse,
-  FitnessReaderSection,
+import {
+  formatFitnessHierarchyBreadcrumb,
+  type FitnessLanguage,
+  type FitnessLessonCard,
+  type FitnessLessonDetail,
+  type FitnessPathSummary,
+  type FitnessPublicShowcaseResponse,
+  type FitnessReaderSection,
 } from "@repo/contracts";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AnatomyVisualizer } from "./anatomy-visualizer";
 import {
+  clearActiveGloFilters,
+  describeActiveHierarchyTitle,
   filterGloLessons,
   filterGloPaths,
   formatGloLevel,
@@ -108,18 +111,6 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
     return map;
   }, [sampleLessons]);
 
-  const availableStyles = useMemo(() => {
-    const set = new Set<string>();
-    for (const l of allPublicLessons) set.add(l.style);
-    return Array.from(set).sort();
-  }, [allPublicLessons]);
-
-  const availableCategories = useMemo(() => {
-    const set = new Set<string>();
-    for (const l of allPublicLessons) set.add(l.category);
-    return Array.from(set).sort();
-  }, [allPublicLessons]);
-
   const filteredLessons = useMemo(
     () => filterGloLessons(allPublicLessons, filters),
     [allPublicLessons, filters],
@@ -161,6 +152,11 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
       .map((slug) => lessonBySlug.get(slug))
       .filter((item): item is FitnessLessonCard => item !== undefined && item.id !== openedCard.id);
   }, [lessonBySlug, openedCard]);
+
+  const activeHeadings = useMemo(
+    () => describeActiveHierarchyTitle(filters),
+    [filters],
+  );
 
   const openLessonPreview = (lessonId: string) => {
     setOpenedLessonId(lessonId);
@@ -281,9 +277,15 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
 
           <section className="space-y-4">
             <div className="max-w-3xl">
-              <p className="text-xs font-medium uppercase tracking-[0.14em] text-stone-500 dark:text-stone-400">
-                {openedCard.pathStageNumber ? `Stage ${openedCard.pathStageNumber} • ` : ""}
-                {openedCard.practiceGroup} • Step {openedCard.stepOrder}
+              <p
+                data-testid="studio-hierarchy-breadcrumb"
+                className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-600 dark:text-stone-300"
+              >
+                {formatFitnessHierarchyBreadcrumb(openedCard, "en")}
+                <span className="font-normal text-stone-400 dark:text-stone-500">
+                  {" "}
+                  • {openedCard.practiceGroup} • Step {openedCard.stepOrder}
+                </span>
               </p>
               <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-stone-950 sm:text-3xl dark:text-white">
                 {openedCard.titleEn}
@@ -377,6 +379,8 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
                     title={openedCard.titleEn}
                     sanskritOrAltName={openedCard.sanskritOrAltName}
                     discipline={openedCard.discipline}
+                    yogaSubModule={openedCard.yogaSubModule}
+                    difficulty={openedCard.difficulty}
                     style={openedCard.style}
                     durationMinutes={openedCard.durationMinutes}
                     isTheaterMode={theaterMode}
@@ -437,7 +441,7 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
                         className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-left text-xs transition hover:border-stone-400 dark:border-stone-800 dark:bg-[#0F131B] dark:hover:border-stone-600"
                       >
                         <span className="font-semibold text-stone-900 dark:text-white">
-                          [{bridge.discipline}] {bridge.titleEn}
+                          [{formatFitnessHierarchyBreadcrumb(bridge, "en")}] {bridge.titleEn}
                         </span>
                       </button>
                     ))}
@@ -465,21 +469,21 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
               <GloSearchHero
                 filters={filters}
                 onChange={setFilters}
-                availableStyles={availableStyles}
-                availableCategories={availableCategories}
+                lessons={allPublicLessons}
+                hierarchySummary={showcase?.hierarchySummary ?? null}
               />
 
               <main className="mx-auto max-w-7xl space-y-16 px-6 py-10">
-                {/* 1. 6-Stage Classical Curriculum & Skill Programs Row */}
+                {/* 1. Hierarchical Guided Programs & Skill Trees Row */}
                 {filteredPaths.length > 0 && (
-                  <section aria-label="6-Stage Classical Curriculum & Skill Programs">
+                  <section aria-label={activeHeadings.programsHeading}>
                     <div className="mb-6 flex items-baseline justify-between gap-4">
                       <div>
                         <h1 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
-                          6-Stage Classical Curriculum &amp; Skill Programs
+                          {activeHeadings.programsHeading}
                         </h1>
                         <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
-                          Sequential Hatha &amp; Tantric pedagogy from Stage 1 joint awakening to Stage 6 Maha Mudra seals, integrated with the Calisthenics Skill Tree
+                          {activeHeadings.programsSubheading}
                         </p>
                       </div>
                       <span className="text-xs text-stone-500 dark:text-stone-400">
@@ -504,7 +508,7 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
                 <section aria-label="Studio classes">
                   <div className="mb-6 flex items-baseline justify-between gap-4">
                     <h2 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
-                      {hasActiveGloFilters(filters) ? "Filtered Classes" : "All Curriculum Classes"}
+                      {activeHeadings.classesHeading}
                     </h2>
 
                     <div className="flex items-center gap-3 text-xs text-stone-500 dark:text-stone-400">
@@ -515,7 +519,7 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
                       {hasActiveGloFilters(filters) && (
                         <button
                           type="button"
-                          onClick={() => setFilters(INITIAL_GLO_FILTER_STATE)}
+                          onClick={() => setFilters(clearActiveGloFilters(filters))}
                           className="font-medium text-stone-900 underline underline-offset-4 dark:text-white"
                         >
                           Clear all
@@ -546,7 +550,7 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
                       {hasActiveGloFilters(filters) && (
                         <button
                           type="button"
-                          onClick={() => setFilters(INITIAL_GLO_FILTER_STATE)}
+                          onClick={() => setFilters(clearActiveGloFilters(filters))}
                           className="mt-4 rounded-full bg-stone-900 px-5 py-2 text-xs font-semibold text-white transition hover:bg-stone-800 dark:bg-white dark:text-stone-950"
                         >
                           Reset filters
@@ -571,7 +575,7 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
                     Welcome to Glo Studio
                   </h1>
                   <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-                    6-Stage Classical Hatha &amp; Tantric Yoga Curriculum alongside progressive Calisthenics skill mastery.
+                    Hierarchical Yoga branches (Asana stages, Pranayama, Bandha, Mudra &amp; Meditation) alongside the independent Calisthenics Skill Tree.
                   </p>
                 </div>
 
@@ -630,10 +634,10 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
               <section className="flex flex-col justify-between gap-4 border-b border-stone-200/80 pb-6 sm:flex-row sm:items-end dark:border-stone-800/80">
                 <div>
                   <h1 className="text-2xl font-semibold tracking-tight text-stone-950 dark:text-white">
-                    6-Stage Classical Curriculum &amp; Skill Programs
+                    Yoga &amp; Calisthenics Guided Programs
                   </h1>
                   <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-                    Explore every sequential stage from Pawanmuktasana Part 1 to Bandha-gated Kumbhaka and Maha Mudra seals.
+                    Explore Asana (Beginner, Intermediate &amp; Advanced), Pranayama, Bandha, Mudra, Meditation, and the peer Calisthenics Skill Tree.
                   </p>
                 </div>
                 <Link
