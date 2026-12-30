@@ -812,7 +812,7 @@ export function KindleSpeechifyReader({
           >
             <button
               type="button"
-              aria-label="Decrease font size"
+              aria-label="A− Decrease font size"
               disabled={fontStep === 0}
               onClick={() => setFontStep((s) => Math.max(0, s - 1))}
               className="rounded-full px-2.5 py-0.5 transition hover:bg-black/10 disabled:opacity-35"
@@ -821,7 +821,7 @@ export function KindleSpeechifyReader({
             </button>
             <button
               type="button"
-              aria-label="Increase font size"
+              aria-label="A+ Increase font size"
               disabled={fontStep === FONT_SIZE_CLASSES.length - 1}
               onClick={() =>
                 setFontStep((s) => Math.min(FONT_SIZE_CLASSES.length - 1, s + 1))

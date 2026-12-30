@@ -10,7 +10,10 @@ import {
   type FitnessReaderSection,
 } from "@repo/contracts";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import yogaStyles from "@/components/fitness/yoga.module.css";
+import { YogaHub, yogaUrl } from "@/components/fitness/yoga-hub";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicNavbar } from "@/components/layout/public-navbar";
 import { Badge } from "@/components/ui/primitives";
@@ -113,6 +116,18 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
     return map;
   }, [sampleLessons]);
 
+  const router = useRouter();
+  const params = useSearchParams();
+  const yoga = params.get("discipline") === "YOGA";
+  useEffect(() => {
+    if (!yoga && params.get("tab") !== "search") return;
+    const tab = params.get("tab");
+    setActiveTab(tab === "today" || tab === "practice" ? tab : "search");
+    setReaderLanguage("en");
+    const card = lessonBySlug.get(params.get("lesson") ?? "");
+    setOpenedLessonId(yoga && card?.discipline === "YOGA" ? card.id : null);
+  }, [params, yoga, lessonBySlug]);
+
   const filteredLessons = useMemo(
     () => filterGloLessons(allPublicLessons, filters),
     [allPublicLessons, filters],
@@ -152,7 +167,7 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
     if (!openedCard) return [];
     return openedCard.complementarySlugs
       .map((slug) => lessonBySlug.get(slug))
-      .filter((item): item is FitnessLessonCard => item !== undefined && item.id !== openedCard.id);
+      .filter((item): item is FitnessLessonCard => item !== undefined && item.id !== openedCard.id && (openedCard.discipline !== "YOGA" || item.discipline === "YOGA"));
   }, [lessonBySlug, openedCard]);
 
   const activeHeadings = useMemo(
@@ -160,7 +175,13 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
     [filters],
   );
 
+  const practicePaths = yoga ? paths.filter((p) => p.discipline === "YOGA") : paths;
   const openLessonPreview = (lessonId: string) => {
+    if (yoga) {
+      const card = allPublicLessons.find((lesson) => lesson.id === lessonId);
+      if (card?.discipline === "YOGA") router.push(yogaUrl(params.get("group")?.split("/"), card.slug));
+      return;
+    }
     setOpenedLessonId(lessonId);
     setReaderLanguage("en");
     if (typeof window !== "undefined") {
@@ -176,14 +197,14 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
       {/* UNIFIED FITNESS MODULE SUB-HEADER BAR                              */}
       {/* ================================================================== */}
       <div className="border-b border-border-subtle/80 bg-secondary/75 backdrop-blur-md dark:border-emerald-400/15 dark:bg-[#061325]/85">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-          <div className="flex h-full items-center gap-6 sm:gap-8">
-            <GloBrandMark
+        <div className={yoga ? "mx-auto flex min-h-14 max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6" : "mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6"}>
+          <div className={yoga ? "flex flex-wrap items-center gap-3" : "flex h-full items-center gap-6 sm:gap-8"}>
+            {yoga ? <Link className="font-display font-bold text-ink-primary" href="?tab=search">Fitness Studio</Link> : <GloBrandMark
               onClick={() => {
                 setOpenedLessonId(null);
                 setActiveTab("search");
               }}
-            />
+            />}
 
             <nav aria-label="Public studio navigation" className="flex h-full items-center gap-4 sm:gap-6">
               {(
@@ -200,10 +221,11 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
                     type="button"
                     data-testid={`public-glo-nav-${tab.key}`}
                     onClick={() => {
+                      if (yoga) router.push(yogaUrl(params.get("group")?.split("/")) + "&tab=" + tab.key);
                       setOpenedLessonId(null);
                       setActiveTab(tab.key);
                     }}
-                    className={`relative inline-flex h-full items-center text-xs sm:text-sm font-semibold transition-colors focus-visible:outline-none ${
+                    className={`relative inline-flex ${yoga ? "min-h-7" : ""} h-full items-center text-xs sm:text-sm font-semibold transition-colors focus-visible:outline-none ${
                       isActive
                         ? "text-emerald-700 after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-emerald-500 dark:text-emerald-300 dark:after:bg-emerald-400"
                         : "text-ink-secondary hover:text-ink-primary"
@@ -237,13 +259,14 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
       {openedCard ? (
         <main
           data-testid="public-interactive-lesson-studio"
-          className="mx-auto max-w-7xl space-y-7 px-6 py-7"
+          className={`mx-auto max-w-7xl space-y-7 px-6 py-7 ${openedCard.discipline === "YOGA" ? yogaStyles.lesson : ""}`}
         >
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200/80 pb-4 dark:border-stone-800/80">
             <button
               type="button"
               data-testid="public-back-to-search-btn"
               onClick={() => {
+                if (yoga && openedCard) router.push(yogaUrl(params.get("group")?.split("/")));
                 setOpenedLessonId(null);
                 setActiveTab("search");
               }}
@@ -366,7 +389,12 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
 
           {/* Split / Theater Studio Grid: YouTube Player + Kindle/Speechify Reader */}
           {(() => {
-            const fallbackSections = buildPreviewSectionsFromCard(openedCard);
+            const fallbackSections = openedCard.discipline === "YOGA"
+              ? {
+                  en: [{ heading: "Preview", body: openedCard.subtitleEn, cues: [] }],
+                  hi: [{ heading: "पूर्वावलोकन", body: openedCard.subtitleHi, cues: [] }],
+                }
+              : buildPreviewSectionsFromCard(openedCard);
             const sectionsEn = openedFullDetail?.readerSectionsEn ?? fallbackSections.en;
             const sectionsHi = openedFullDetail?.readerSectionsHi ?? fallbackSections.hi;
 
@@ -463,11 +491,19 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
       ) : (
         <>
           {/* ---------------- VIEW: SEARCH (DEFAULT ACTIVE) ---------------- */}
-          {activeTab === "search" && (
+          {activeTab === "search" && yoga && (
+            <main id="main-content" className="px-4 sm:px-6">
+              <YogaHub lessons={allPublicLessons} />
+            </main>
+          )}
+          {activeTab === "search" && !yoga && (
             <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
               <GloSearchHero
                 filters={filters}
-                onChange={setFilters}
+                onChange={(next) => {
+                  if (next.discipline === "YOGA") router.push(yogaUrl());
+                  else setFilters(next);
+                }}
                 lessons={allPublicLessons}
                 hierarchySummary={showcase?.hierarchySummary ?? null}
               />
@@ -574,7 +610,7 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
                     Welcome to Glo Studio
                   </h1>
                   <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-                    Hierarchical Yoga branches (Asana stages, Pranayama, Bandha, Mudra &amp; Meditation) alongside the independent Calisthenics Skill Tree.
+                    {yoga ? "Explore guided Hatha Yoga practices." : "Hierarchical Yoga branches (Asana stages, Pranayama, Bandha, Mudra & Meditation) alongside the independent Calisthenics Skill Tree."}
                   </p>
                 </div>
 
@@ -610,7 +646,7 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
                   </div>
                   <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
                     {allPublicLessons
-                      .filter((l) => l.pathStageNumber === 1 || l.stepOrder === 1)
+                      .filter((l) => (!yoga || l.discipline === "YOGA") && (l.pathStageNumber === 1 || l.stepOrder === 1))
                       .slice(0, 3)
                       .map((lesson) => (
                         <GloClassCard
@@ -633,10 +669,10 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
               <section className="flex flex-col justify-between gap-4 border-b border-stone-200/80 pb-6 sm:flex-row sm:items-end dark:border-stone-800/80">
                 <div>
                   <h1 className="text-2xl font-semibold tracking-tight text-stone-950 dark:text-white">
-                    Yoga &amp; Calisthenics Guided Programs
+                    {yoga ? "Yoga programs" : "Yoga & Calisthenics Guided Programs"}
                   </h1>
                   <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-                    Explore Asana (Beginner, Intermediate &amp; Advanced), Pranayama, Bandha, Mudra, Meditation, and the peer Calisthenics Skill Tree.
+                    {yoga ? "Explore guided Hatha Yoga practices." : "Explore Asana (Beginner, Intermediate & Advanced), Pranayama, Bandha, Mudra, Meditation, and the peer Calisthenics Skill Tree."}
                   </p>
                 </div>
                 <Link
@@ -647,10 +683,10 @@ export function PublicFitnessShowcase({ showcase }: PublicFitnessShowcaseProps) 
                 </Link>
               </section>
 
-              {paths.length > 0 && (
+              {practicePaths.length > 0 && (
                 <section aria-label="All guided programs">
                   <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
-                    {paths.map((path) => (
+                    {practicePaths.map((path) => (
                       <GloProgramCard
                         key={path.id}
                         path={path}

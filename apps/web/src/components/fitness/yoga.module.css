@@ -1,0 +1,28 @@
+/* The media, reader and anatomy grids share the available studio width. */
+.lesson {
+  overflow-wrap: anywhere;
+}
+.lesson > :global(.grid) > * {
+  min-width: 0;
+}
+.lesson :is(button, select, input, [role="group"]) {
+  max-width: 100%;
+}
+.lesson :is(button, select) {
+  min-height: 24px;
+}
+@media (max-width: 639px) {
+  .lesson {
+    padding-inline: 0.5rem;
+  }
+  .lesson :global(.grid) > * {
+    min-width: 0;
+  }
+  .lesson :is([role="group"], :global(.flex)) {
+    flex-wrap: wrap;
+  }
+}
+
+.lesson :is(:global(.text-stone-400), :global(.text-stone-500)) {
+  color: var(--text-secondary);
+}

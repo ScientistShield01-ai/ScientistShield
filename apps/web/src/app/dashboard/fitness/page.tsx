@@ -12,6 +12,8 @@ import {
   type FitnessPathSummary,
 } from "@repo/contracts";
 import Link from "next/link";
+import yogaStyles from "@/components/fitness/yoga.module.css";
+import { YogaHub, yogaUrl } from "@/components/fitness/yoga-hub";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdminContentStudio } from "@/components/fitness/admin-content-studio";
@@ -289,7 +291,11 @@ function FitnessWorkspaceContent() {
   // Sync URL query parameters (?discipline=YOGA|CALISTHENICS, ?sub=MEDITATION|PRANAYAMA|..., ?tab=admin|today|practice|search, ?lesson=<slug>)
   useEffect(() => {
     const queryKey = searchParams.toString();
-    if (!queryKey || appliedQueryRef.current === queryKey) return;
+    if (initializing || appliedQueryRef.current === queryKey) return;
+    if (!queryKey && appliedQueryRef.current.includes("discipline=YOGA")) {
+      setActiveLesson(null);
+      setFilters(INITIAL_GLO_FILTER_STATE);
+    }
     appliedQueryRef.current = queryKey;
 
     const tabParam = searchParams.get("tab");
@@ -298,11 +304,12 @@ function FitnessWorkspaceContent() {
       setActiveTab(tabParam);
     }
 
+    if (tabParam === "search" && !searchParams.has("discipline")) setFilters(INITIAL_GLO_FILTER_STATE);
     const discParam = searchParams.get("discipline");
     const subParam = searchParams.get("sub");
     if (discParam === "YOGA" || discParam === "CALISTHENICS") {
       setActiveLesson(null);
-      setActiveTab("search");
+      if (discParam !== "YOGA" || !tabParam) setActiveTab("search");
       setFilters((prev) => ({
         ...prev,
         discipline: discParam,
@@ -319,11 +326,27 @@ function FitnessWorkspaceContent() {
     }
 
     const lessonParam = searchParams.get("lesson");
+    if (discParam === "YOGA" && lessonParam && !allLessons.some(
+      (item) => item.discipline === "YOGA" && (item.id === lessonParam || item.slug === lessonParam),
+    )) {
+      setProgressNotice({ type: "error", text: "This yoga lesson is unavailable." });
+      return;
+    }
+    if (discParam === "YOGA") setProgressNotice(null);
     if (lessonParam && !initializing && profile) {
       void openLessonStudio(lessonParam);
     }
-  }, [initializing, openLessonStudio, profile, searchParams]);
+  }, [allLessons, initializing, openLessonStudio, profile, searchParams]);
 
+  const yoga = filters.discipline === "YOGA";
+  const practiceLessons = useMemo(
+    () => yoga ? allLessons.filter((lesson) => lesson.discipline === "YOGA") : allLessons,
+    [allLessons, yoga],
+  );
+  const practicePaths = overview?.paths.filter((path) => !yoga || path.discipline === "YOGA") ?? [];
+  const bridges = activeLesson?.complementaryLessons.filter(
+    (lesson) => activeLesson.discipline !== "YOGA" || lesson.discipline === "YOGA",
+  ) ?? [];
   const filteredLessons = useMemo(
     () => filterGloLessons(allLessons, filters),
     [allLessons, filters],
@@ -335,13 +358,13 @@ function FitnessWorkspaceContent() {
   );
 
   const inProgressLessons = useMemo(
-    () => allLessons.filter((l) => l.userProgress?.status === "IN_PROGRESS"),
-    [allLessons],
+    () => practiceLessons.filter((l) => l.userProgress?.status === "IN_PROGRESS"),
+    [practiceLessons],
   );
 
   const masteredLessons = useMemo(
-    () => allLessons.filter((l) => l.userProgress?.status === "MASTERED"),
-    [allLessons],
+    () => practiceLessons.filter((l) => l.userProgress?.status === "MASTERED"),
+    [practiceLessons],
   );
 
   const activeHeadings = useMemo(
@@ -421,14 +444,14 @@ function FitnessWorkspaceContent() {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="fitness" dot>
-              Schema: fitness • Bilingual Audio &amp; Anatomy
+              {yoga ? "Yoga • Audio & Anatomy" : "Schema: fitness • Bilingual Audio & Anatomy"}
             </Badge>
             <span className="font-mono text-xs text-ink-muted">
-              {overview?.metrics.masteredCount ?? 0}/{overview?.metrics.totalLessonsCount ?? allLessons.length} Mastered
+              {yoga ? masteredLessons.length : overview?.metrics.masteredCount ?? 0}/{yoga ? practiceLessons.length : overview?.metrics.totalLessonsCount ?? allLessons.length} Mastered
             </span>
           </div>
           <h1 className="mt-1.5 font-display text-xl font-extrabold tracking-tight text-ink-primary sm:text-2xl">
-            Fitness Studio — Yoga &amp; Calisthenics
+            {yoga ? "Fitness Studio — Yoga" : "Fitness Studio — Yoga & Calisthenics"}
           </h1>
         </div>
 
@@ -446,6 +469,12 @@ function FitnessWorkspaceContent() {
                 onClick={() => {
                   setActiveLesson(null);
                   setActiveTab(tab.key);
+                  if (yoga) {
+                    const back = new URLSearchParams(searchParams.toString());
+                    back.delete("lesson");
+                    back.set("tab", tab.key);
+                    router.replace("?" + back.toString());
+                  }
                 }}
                 className={`inline-flex min-h-[34px] items-center rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
                   isActive
@@ -505,7 +534,7 @@ function FitnessWorkspaceContent() {
         /* ================================================================== */
         <main
           data-testid="interactive-lesson-studio"
-          className="mx-auto max-w-7xl space-y-7 px-6 py-7"
+          className={`mx-auto max-w-7xl space-y-7 px-6 py-7 ${activeLesson.discipline === "YOGA" ? yogaStyles.lesson : ""}`}
         >
           {/* Clean Back to Search Bar */}
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200/80 pb-4 dark:border-stone-800/80">
@@ -513,6 +542,11 @@ function FitnessWorkspaceContent() {
               type="button"
               data-testid="back-to-search-btn"
               onClick={() => {
+                if (yoga) {
+                  const back = new URLSearchParams(searchParams.toString());
+                  back.delete("lesson");
+                  router.push("?" + back.toString());
+                }
                 setActiveLesson(null);
                 setActiveTab("search");
               }}
@@ -818,7 +852,7 @@ function FitnessWorkspaceContent() {
                 )}
 
                 {/* Cross-Discipline Bridge (Yoga <-> Calisthenics) & Complementary Cards */}
-                {activeLesson.complementaryLessons.length > 0 && (
+                {bridges.length > 0 && (
                   <div
                     data-testid="complementary-bridges-card"
                     className="mt-4 border-t border-stone-100 pt-4 dark:border-stone-800"
@@ -827,7 +861,7 @@ function FitnessWorkspaceContent() {
                       Cross-Discipline Bridge (Yoga &harr; Calisthenics)
                     </span>
                     <div className="mt-2 space-y-2">
-                      {activeLesson.complementaryLessons.map((bridge) => (
+                      {bridges.map((bridge) => (
                         <button
                           key={bridge.id}
                           type="button"
@@ -939,10 +973,11 @@ function FitnessWorkspaceContent() {
 
                     <div className="mt-4 flex items-end gap-2">
                       <div className="w-24">
-                        <label className="block text-[11px] text-stone-500 dark:text-stone-400">
+                        <label htmlFor="practice-minutes" className="block text-[11px] text-stone-500 dark:text-stone-400">
                           Minutes
                         </label>
                         <input
+                          id="practice-minutes"
                           type="number"
                           min={1}
                           max={600}
@@ -973,10 +1008,11 @@ function FitnessWorkspaceContent() {
                     </div>
 
                     <div className="mt-4">
-                      <label className="block text-xs font-medium text-stone-600 dark:text-stone-300">
+                      <label htmlFor="practice-notes" className="block text-xs font-medium text-stone-600 dark:text-stone-300">
                         Practice notes
                       </label>
                       <textarea
+                        id="practice-notes"
                         rows={3}
                         value={journalNotes}
                         onChange={(e) => setJournalNotes(e.target.value)}
@@ -1004,11 +1040,20 @@ function FitnessWorkspaceContent() {
         /* ================================================================== */
         <>
           {/* ---------------- VIEW: SEARCH (DEFAULT ACTIVE) ---------------- */}
-          {activeTab === "search" && (
+          {activeTab === "search" && yoga && (
+            <main className="px-4 sm:px-6">
+              {progressNotice?.type === "error" && <p role="alert">{progressNotice.text}</p>}
+              <YogaHub lessons={allLessons} />
+            </main>
+          )}
+          {activeTab === "search" && !yoga && (
             <div>
               <GloSearchHero
                 filters={filters}
-                onChange={setFilters}
+                onChange={(next) => {
+                  if (next.discipline === "YOGA") router.push(yogaUrl());
+                  else setFilters(next);
+                }}
                 lessons={allLessons}
                 hierarchySummary={overview?.hierarchySummary ?? null}
                 showMasteryProgress
@@ -1115,11 +1160,11 @@ function FitnessWorkspaceContent() {
                     {getTimeOfDayGreeting()}, {firstName}
                   </h1>
                   <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-                    Pick up right where you left off in your sequential sadhana and bodyweight skills.
+                    {yoga ? "Continue your yoga practice." : "Pick up right where you left off in your sequential sadhana and bodyweight skills."}
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {!yoga && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="rounded-2xl border border-stone-200/90 bg-white px-4 py-3 dark:border-stone-800 dark:bg-[#141923]">
                     <span className="text-[11px] text-stone-500 dark:text-stone-400">Streak</span>
                     <p className="mt-0.5 text-lg font-semibold text-stone-950 dark:text-white">
@@ -1145,7 +1190,7 @@ function FitnessWorkspaceContent() {
                       {overview?.metrics.totalLessonsCount ?? 0}
                     </p>
                   </div>
-                </div>
+                </div>}
               </section>
 
               <section aria-label="Continue Practice">
@@ -1163,9 +1208,9 @@ function FitnessWorkspaceContent() {
                 </div>
 
                 <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
-                  {(overview?.continuePracticing.length
+                  {(yoga ? (inProgressLessons.length ? inProgressLessons : practiceLessons).slice(0, 3) : overview?.continuePracticing.length
                     ? overview.continuePracticing
-                    : allLessons.slice(0, 3)
+                    : practiceLessons.slice(0, 3)
                   ).map((lesson) => (
                     <GloClassCard
                       key={lesson.id}
@@ -1178,15 +1223,15 @@ function FitnessWorkspaceContent() {
                 </div>
               </section>
 
-              {(overview?.paths.length ?? 0) > 0 && (
-                <section aria-label="Yoga & Calisthenics Guided Programs">
+              {(practicePaths.length) > 0 && (
+                <section aria-label={yoga ? "Yoga programs" : "Yoga & Calisthenics Guided Programs"}>
                   <div className="mb-6 flex items-baseline justify-between">
                     <h2 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
-                      Yoga &amp; Calisthenics Guided Programs
+                      {yoga ? "Yoga programs" : "Yoga & Calisthenics Guided Programs"}
                     </h2>
                   </div>
                   <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
-                    {(overview?.paths ?? []).map((path) => (
+                    {practicePaths.map((path) => (
                       <GloProgramCard
                         key={path.id}
                         path={path}
@@ -1208,7 +1253,7 @@ function FitnessWorkspaceContent() {
                     My Practice &amp; Hierarchical Roadmap
                   </h1>
                   <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-                    Yoga branches (Asana stages, Pranayama, Bandha, Mudra &amp; Meditation), Calisthenics Skill Tree, and mastered skills.
+                    {yoga ? "Your yoga programs and mastered lessons." : "Yoga branches (Asana stages, Pranayama, Bandha, Mudra & Meditation), Calisthenics Skill Tree, and mastered skills."}
                   </p>
                 </div>
 
@@ -1218,7 +1263,7 @@ function FitnessWorkspaceContent() {
                       { key: "all" as const, label: "All" },
                       {
                         key: "programs" as const,
-                        label: `Stages & Programs (${overview?.paths.length ?? 0})`,
+                        label: `Stages & Programs (${practicePaths.length})`,
                       },
                       {
                         key: "in_progress" as const,
@@ -1247,12 +1292,12 @@ function FitnessWorkspaceContent() {
               </section>
 
               {(practiceFilter === "all" || practiceFilter === "programs") && (
-                <section aria-label="Yoga & Calisthenics Guided Programs">
+                <section aria-label={yoga ? "Yoga programs" : "Yoga & Calisthenics Guided Programs"}>
                   <h2 className="mb-5 text-lg font-semibold text-stone-950 dark:text-white">
-                    Yoga &amp; Calisthenics Guided Programs
+                    {yoga ? "Yoga programs" : "Yoga & Calisthenics Guided Programs"}
                   </h2>
                   <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
-                    {(overview?.paths ?? []).map((path) => (
+                    {practicePaths.map((path) => (
                       <GloProgramCard
                         key={path.id}
                         path={path}

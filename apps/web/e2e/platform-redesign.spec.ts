@@ -183,9 +183,9 @@ test.describe("Scientist Shield Complete Platform Redesign & QA Suite", () => {
     await expect(page.getByTestId("glo-search-input")).toBeVisible();
     // Drill-down: All Fitness -> Yoga -> Asana
     await page.getByTestId("glo-pill-yoga").click();
-    await expect(page.getByTestId("glo-row2-yoga-submodules")).toBeVisible();
-    await page.getByTestId("glo-yoga-pill-asana").click();
-    await expect(page.getByTestId("glo-row3-asana-stages")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Hatha Yoga" })).toBeVisible();
+    await page.getByRole("heading", { name: "Asana", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Beginner" })).toBeVisible();
 
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "after-fitness-public-dark-desktop.png"),
@@ -281,8 +281,10 @@ test.describe("Scientist Shield Complete Platform Redesign & QA Suite", () => {
 
     // Test Fitness Workspace + Deep Link Lesson Studio
     await page.goto("/dashboard/fitness?discipline=YOGA");
-    await expect(page.getByTestId("glo-row2-yoga-submodules")).toBeVisible();
-    await page.locator("[data-testid^='glo-class-card-']").first().click();
+    await expect(page.getByRole("heading", { name: "Hatha Yoga" })).toBeVisible();
+    for (const name of ["Asana", "Beginner", "Pawanmuktasana", "Part 1 · Joint mobility"]) {
+      await page.getByRole("heading", { name, exact: true }).click();
+    }
     await expect(page.getByTestId("interactive-lesson-studio")).toBeVisible();
     await expect(page.getByTestId("anatomy-visualizer")).toBeVisible();
     await page.getByTestId("anatomy-tab-organs").click();
@@ -410,4 +412,60 @@ test.describe("Scientist Shield Complete Platform Redesign & QA Suite", () => {
 
     expect(monitor.errors).toEqual([]);
   });
+});
+
+test("Hatha Yoga navigation, keyboard, responsive layout and real lesson preview", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/fitness?discipline=YOGA");
+  const heading = (name: string) => page.getByRole("heading", { name, exact: true });
+  await expect(heading("Hatha Yoga")).toBeVisible();
+  await expect(heading("Beginner")).toHaveCount(0);
+  for (const mode of ["light", "dark", "system"]) {
+    await page.getByTestId("theme-option-" + mode).first().click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme-preference", mode);
+    await page.evaluate(async () => {
+      const transitions = document.getAnimations().filter((animation) => animation instanceof CSSTransition);
+      await Promise.allSettled(transitions.map((transition) => transition.finished));
+    });
+    await runWcag22AaAudit(page, "Yoga " + mode);
+  }
+  for (const width of [320, 375, 390, 768, 1024, 1280, 1440, 1920, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), String(width)).toBe(width);
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const asana = page.getByRole("link", { name: /Explore Asana$/ });
+  await asana.focus();
+  await page.keyboard.press("Enter");
+  await heading("Beginner").click();
+  await heading("Pawanmuktasana").click();
+  await expect(heading("Part 2 · Abdominal group")).toBeVisible();
+  await page.reload();
+  await expect(heading("Part 2 · Abdominal group")).toBeVisible();
+  await page.goBack();
+  await expect(heading("Relaxation")).toBeVisible();
+  await page.goForward();
+  await heading("Part 1 · Joint mobility").click();
+  await expect(page.getByTestId("public-interactive-lesson-studio")).toBeVisible();
+  for (const lang of ["hi", "en"]) {
+    await page.getByTestId("reader-lang-" + lang).click();
+    await expect(page.getByTestId("kindle-speechify-reader")).toContainText(
+      lang === "hi" ? "किंडल" : /Kindle/i,
+    );
+  }
+  await page.getByTestId("public-back-to-search-btn").click();
+  await expect(heading("Part 3 · Shakti Bandha")).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Yoga navigation" });
+  await nav.getByText("Yoga", { exact: true }).click();
+  await heading("Mudra").click();
+  await heading("आधार").click();
+  await expect(heading("वज्रोली/सहजोली मुद्रा").locator("xpath=ancestor::article")).toContainText("Unavailable");
+  await nav.getByText("Yoga", { exact: true }).click();
+  await heading("Pranayama").click();
+  await expect(heading("नाड़ी शोधन")).toBeVisible();
+  await expect(heading("Beginner")).toHaveCount(0);
+  await nav.getByText("Fitness", { exact: true }).click();
+  await page.getByTestId("glo-pill-calisthenics").click();
+  await expect(page.locator("[data-testid^='glo-class-card-']").first()).toBeVisible();
+  await expect(heading("Hatha Yoga")).toHaveCount(0);
 });
